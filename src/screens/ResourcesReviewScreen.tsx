@@ -1,32 +1,21 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Compass,
+  ShieldCheck,
   Users,
   Wind,
-  CheckCircle2,
-  AlertCircle,
-  XCircle,
-  ShieldCheck,
-  Radio,
-  ArrowLeft,
-  Compass,
-  Clock,
-  Layers,
-  Plane,
-  Dog,
-  Anchor,
-  Wrench,
-  AlertTriangle,
 } from 'lucide-react';
 import {
   AreaPrecacheBanner,
   Card,
   PrimaryButton,
   SecondaryButton,
-  StatusBadge,
   StepHeader,
 } from '../components/Common';
 import { DetailedWeatherReport, Rescue, WeatherScenarioKey } from '../types';
-import { QuickWeatherWidget } from '../components/QuickWeatherWidget';
 import {
   DEFAULT_TACTICAL_TEAMS,
   evaluateCellViability,
@@ -40,18 +29,24 @@ interface ResourcesReviewScreenProps {
   onConfirmAndStart: () => void;
 }
 
+type ReviewStep = 'ASSETS' | 'WEATHER' | 'SIGNOFF';
+
 export const ResourcesReviewScreen: React.FC<ResourcesReviewScreenProps> = ({
   rescue,
   onBack,
   onConfirmAndStart,
 }) => {
-  const [assumptionsChecked, setAssumptionsChecked] = useState(rescue.assumptions_reviewed || false);
-  const [radiosChecked, setRadiosChecked] = useState(rescue.radio_allocations_confirmed || false);
+  const [reviewStep, setReviewStep] = useState<ReviewStep>('ASSETS');
+  const [assumptionsChecked, setAssumptionsChecked] = useState(
+    rescue.assumptions_reviewed || false
+  );
+  const [radiosChecked, setRadiosChecked] = useState(
+    rescue.radio_allocations_confirmed || false
+  );
   const [weather, setWeather] = useState<DetailedWeatherReport>(WEATHER_PRESETS.BASELINE);
 
   const isConfirmed = assumptionsChecked && radiosChecked;
 
-  // Evaluate causality on primary search cells
   const sampleCell = rescue.plan?.regions?.[0]?.cell || {
     cell_id: 'hex:0:0',
     centre: rescue.last_known_location,
@@ -62,198 +57,264 @@ export const ResourcesReviewScreen: React.FC<ResourcesReviewScreenProps> = ({
 
   const causalityReport = evaluateCellViability(sampleCell, weather, DEFAULT_TACTICAL_TEAMS);
 
-  const handleSelectScenario = (key: WeatherScenarioKey) => {
-    setWeather(WEATHER_PRESETS[key]);
-  };
-
-  const handleUpdateWeather = (updated: DetailedWeatherReport) => {
-    setWeather(updated);
-  };
+  const scenarios: Array<{ key: WeatherScenarioKey; label: string; tag: string }> = [
+    { key: 'BASELINE', label: 'Baseline', tag: 'Storey Arms' },
+    { key: 'SUMMIT_GALE', label: 'Summit Gale', tag: '54 kt Gusts' },
+    { key: 'CWM_FOG', label: 'Dense Fog', tag: '180m Vis' },
+    { key: 'FREEZING_NIGHT', label: 'Night Freeze', tag: '-11°C Chill' },
+  ];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#F4F7F5] overflow-y-auto hig-scroll-view">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F2F2F7] overflow-y-auto hig-scroll-view">
       <StepHeader
-        stepNumber="06 / 09"
-        stepTitle="COMMANDER CONFIRMATION"
+        stepNumber="06"
+        stepTitle="Commander Confirmation"
         missionRef={rescue.mission_reference}
+        onBack={onBack}
+        backLabel="Search Plan"
       />
 
-      <div className="p-4 sm:p-6 pb-8 max-w-5xl mx-auto w-full space-y-5">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#1C2E2A] tracking-tight">
-            Resources & Causality Feasibility Sign-off
-          </h1>
-          <p className="text-xs text-[#5A706A] mt-0.5">
-            Step 6 of 9 · Verify resource feasibility and confirm radio allocations using real-time causality model
-          </p>
+      <div className="p-4 sm:p-6 pb-10 hig-safe-area max-w-3xl mx-auto w-full space-y-5">
+        {/* 3-Step Calm Segmented Control */}
+        <div className="hig-segmented-control" role="tablist" aria-label="Confirmation steps">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reviewStep === 'ASSETS'}
+            onClick={() => setReviewStep('ASSETS')}
+            className={`hig-segment-btn ${reviewStep === 'ASSETS' ? 'active' : ''}`}
+          >
+            <Users size={18} />
+            <span>1. Assets</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reviewStep === 'WEATHER'}
+            onClick={() => setReviewStep('WEATHER')}
+            className={`hig-segment-btn ${reviewStep === 'WEATHER' ? 'active' : ''}`}
+          >
+            <Wind size={18} />
+            <span>2. Weather</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reviewStep === 'SIGNOFF'}
+            onClick={() => setReviewStep('SIGNOFF')}
+            className={`hig-segment-btn ${reviewStep === 'SIGNOFF' ? 'active' : ''}`}
+          >
+            <ShieldCheck size={18} />
+            <span>3. Sign-Off</span>
+          </button>
         </div>
 
-        {/* Background Pre-Cache Status Banner */}
-        <AreaPrecacheBanner rescue={rescue} />
+        {/* STEP 1: ASSETS & GEAR */}
+        {reviewStep === 'ASSETS' && (
+          <div className="space-y-5">
+            <Card className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="text-xl font-bold text-[#1C1C1E]">Team Viability</h1>
+                <span className="font-mono text-sm font-bold text-[#15803D] tabular-nums">
+                  {causalityReport.overall_score}% Viable
+                </span>
+              </div>
 
-        {/* Quick Weather Report & Live Atmospheric Constraints */}
-        <QuickWeatherWidget
-          weather={weather}
-          onSelectScenario={handleSelectScenario}
-          onUpdateWeather={handleUpdateWeather}
-        />
+              <div className="divide-y divide-[#D1D1D6]">
+                {causalityReport.team_assessments.slice(0, 5).map((team) => (
+                  <div key={team.team_id} className="py-3.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-base font-bold text-[#1C1C1E]">
+                        Team {team.callsign}
+                      </span>
+                      <span
+                        className={`text-sm font-bold ${
+                          team.status === 'VIABLE'
+                            ? 'text-[#15803D]'
+                            : team.status === 'DEGRADED'
+                            ? 'text-[#9A690B]'
+                            : 'text-[#B91C1C]'
+                        }`}
+                      >
+                        {team.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#636366]">{team.reason}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
 
-        {/* Resource Allocation & Teams */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Column 1: Team Sizing & Allocation */}
-          <Card className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E2E8E5] pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#1C2E2A] flex items-center gap-1.5">
-                <Users size={16} className="text-[#0B6758]" />
-                <span>Tactical Asset Viability (Causality Evaluated)</span>
-              </span>
-              <StatusBadge
-                type={causalityReport.viability === 'VIABLE' ? 'green' : 'amber'}
-                label={`${causalityReport.overall_score}% Viable`}
-              />
+            <Card className="space-y-3">
+              <h2 className="text-lg font-bold text-[#1C1C1E]">Model Directive</h2>
+              <p className="text-base text-[#3A3A3C] leading-relaxed">
+                {causalityReport.primary_recommendation}
+              </p>
+            </Card>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <SecondaryButton onClick={onBack} icon={<ArrowLeft size={20} />} className="w-full">
+                Back to Plan
+              </SecondaryButton>
+              <PrimaryButton
+                onClick={() => setReviewStep('WEATHER')}
+                icon={<ArrowRight size={20} />}
+                className="w-full"
+              >
+                Next: Weather &amp; Cache
+              </PrimaryButton>
             </div>
+          </div>
+        )}
 
-            <div className="space-y-2.5 text-xs">
-              {causalityReport.team_assessments.slice(0, 5).map((team) => (
-                <div
-                  key={team.team_id}
-                  className="p-3 bg-[#F4F6F5] rounded-lg border border-[#E2E8E5] space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-[#1C2E2A]">
-                      Team {team.callsign}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        team.status === 'VIABLE'
-                          ? 'bg-[#E1ECE8] text-[#0B6758]'
-                          : team.status === 'DEGRADED'
-                          ? 'bg-[#FEF3DD] text-[#9A690B]'
-                          : 'bg-[#FEE2E2] text-[#DC2626]'
+        {/* STEP 2: WEATHER & OFFLINE CACHE */}
+        {reviewStep === 'WEATHER' && (
+          <div className="space-y-5">
+            <Card className="space-y-4">
+              <div>
+                <h1 className="text-xl font-bold text-[#1C1C1E]">Check Weather Envelope</h1>
+                <p className="text-sm text-[#636366] mt-0.5">
+                  Wind {Math.round(weather.wind_ms * 1.944)} kt · Gusts{' '}
+                  {Math.round(weather.gust_ms * 1.944)} kt · Ceiling {weather.cloud_ceiling_m}m
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {scenarios.map((sc) => {
+                  const active = weather.scenario === sc.key;
+                  return (
+                    <button
+                      key={sc.key}
+                      type="button"
+                      onClick={() => setWeather(WEATHER_PRESETS[sc.key])}
+                      className={`min-h-[64px] p-4 rounded-2xl border text-left transition-all cursor-pointer active:scale-[0.98] ${
+                        active
+                          ? 'bg-[#007AFF] text-white border-[#0062CC]'
+                          : 'bg-[#F2F2F7] text-[#1C1C1E] border-[#D1D1D6] hover:bg-[#E5E5EA]'
                       }`}
                     >
-                      {team.status}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#5A706A] leading-tight">
-                    {team.reason}
-                  </div>
-                  {team.viable && (
-                    <div className="text-[10px] text-[#0B6758] font-mono font-semibold pt-0.5">
-                      Estimated rate: {team.speed_kmh} km/h · {team.pod_pct}% POD
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* Column 2: Equipment Suitability Checks */}
-          <Card className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E2E8E5] pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#1C2E2A] flex items-center gap-1.5">
-                <Wrench size={16} className="text-[#0B6758]" />
-                <span>Equipment Suitability Rules</span>
-              </span>
-              <span className="text-[11px] font-mono text-[#5A706A]">Real-Time Rules</span>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              {causalityReport.equipment_assessments.map((eq) => (
-                <div
-                  key={eq.equipment}
-                  className="p-2.5 bg-[#F4F6F5] rounded-lg border border-[#E2E8E5] flex items-start justify-between gap-2"
-                >
-                  <div className="space-y-0.5">
-                    <div className="font-bold text-[#1C2E2A]">{eq.equipment}</div>
-                    <div className="text-[11px] text-[#5A706A] leading-tight">{eq.reason}</div>
-                  </div>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                      eq.status === 'OPTIMAL'
-                        ? 'bg-[#E1ECE8] text-[#0B6758]'
-                        : eq.status === 'USABLE'
-                        ? 'bg-white text-[#1C2E2A] border border-[#E2E8E5]'
-                        : eq.status === 'DEGRADED'
-                        ? 'bg-[#FEF3DD] text-[#9A690B]'
-                        : 'bg-[#FEE2E2] text-[#DC2626]'
-                    }`}
-                  >
-                    {eq.status}
-                  </span>
-                </div>
-              ))}
-
-              <div className="p-3 bg-[#E1ECE8] rounded-lg border border-[#0B6758]/20 text-[11px] text-[#07483D] font-medium">
-                <strong>Model Directive:</strong> {causalityReport.primary_recommendation}
+                      <div className="text-base font-bold">{sc.label}</div>
+                      <div className={`text-xs font-mono ${active ? 'text-white/85' : 'text-[#636366]'}`}>
+                        {sc.tag}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-          </Card>
-        </div>
+            </Card>
 
-        {/* Mandatory Commander Review & Confirmation Checkboxes */}
-        <Card className="border-[#0B6758] bg-[#F4F6F5] space-y-4">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={20} className="text-[#0B6758]" />
-            <h2 className="text-sm font-bold text-[#1C2E2A] uppercase tracking-wide">
-              Commander Sign-off & Audit Seal
-            </h2>
+            <AreaPrecacheBanner rescue={rescue} />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <SecondaryButton
+                onClick={() => setReviewStep('ASSETS')}
+                icon={<ArrowLeft size={20} />}
+                className="w-full"
+              >
+                Back: Assets
+              </SecondaryButton>
+              <PrimaryButton
+                onClick={() => setReviewStep('SIGNOFF')}
+                icon={<ArrowRight size={20} />}
+                className="w-full"
+              >
+                Next: Final Sign-Off
+              </PrimaryButton>
+            </div>
           </div>
+        )}
 
-          <div className="space-y-3">
-            <label className="flex items-start gap-3 p-3 bg-white rounded-lg border border-[#E2E8E5] cursor-pointer hover:border-[#0B6758] transition-colors">
-              <input
-                type="checkbox"
-                checked={assumptionsChecked}
-                onChange={(e) => setAssumptionsChecked(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded accent-[#0B6758]"
-              />
-              <div className="text-xs text-[#1C2E2A] leading-relaxed">
-                <span className="font-bold block text-[#1C2E2A] mb-0.5">
-                  I have reviewed the causality model assumptions and initial search area
-                </span>
-                Confirmed that the 3-hour window and on-foot wander parameters at Storey Arms form a
-                sensible initial allocation without confirming target presence.
+        {/* STEP 3: COMMANDER SIGN-OFF & DEPLOY */}
+        {reviewStep === 'SIGNOFF' && (
+          <div className="space-y-5">
+            <Card className="space-y-4">
+              <div>
+                <h1 className="text-xl font-bold text-[#1C1C1E]">Commander Sign-Off</h1>
+                <p className="text-sm text-[#636366] mt-0.5">
+                  Tap both confirmations below to deploy and cache the search area.
+                </p>
               </div>
-            </label>
 
-            <label className="flex items-start gap-3 p-3 bg-white rounded-lg border border-[#E2E8E5] cursor-pointer hover:border-[#0B6758] transition-colors">
-              <input
-                type="checkbox"
-                checked={radiosChecked}
-                onChange={(e) => setRadiosChecked(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded accent-[#0B6758]"
-              />
-              <div className="text-xs text-[#1C2E2A] leading-relaxed">
-                <span className="font-bold block text-[#1C2E2A] mb-0.5">
-                  Radio channel allocations & 30-minute fallback check-in confirmed
-                </span>
-                Team Alpha assigned VHF Ch 1 (Sector A) and Team Bravo assigned VHF Ch 2 (Sector B).
-                Local encrypted log will retain commander ID{' '}
-                <strong className="font-mono text-[#0B6758]">{rescue.commander_reference}</strong>.
-              </div>
-            </label>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={assumptionsChecked}
+                onClick={() => setAssumptionsChecked((v) => !v)}
+                className={`w-full min-h-[76px] p-5 rounded-2xl border-2 text-left flex items-start gap-4 transition-all active:scale-[0.99] cursor-pointer ${
+                  assumptionsChecked
+                    ? 'bg-[#E8F8EE] border-[#34C759]'
+                    : 'bg-[#F2F2F7] border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                }`}
+              >
+                <CheckCircle2
+                  size={26}
+                  className={`shrink-0 mt-0.5 ${
+                    assumptionsChecked ? 'text-[#15803D]' : 'text-[#8E8E93]'
+                  }`}
+                />
+                <div className="space-y-1">
+                  <div className="text-base font-bold text-[#1C1C1E]">
+                    Search area assumptions reviewed
+                  </div>
+                  <div className="text-sm text-[#3A3A3C]">
+                    Confirmed initial contours guide allocation without confirming subject location.
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={radiosChecked}
+                onClick={() => setRadiosChecked((v) => !v)}
+                className={`w-full min-h-[76px] p-5 rounded-2xl border-2 text-left flex items-start gap-4 transition-all active:scale-[0.99] cursor-pointer ${
+                  radiosChecked
+                    ? 'bg-[#E8F8EE] border-[#34C759]'
+                    : 'bg-[#F2F2F7] border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                }`}
+              >
+                <CheckCircle2
+                  size={26}
+                  className={`shrink-0 mt-0.5 ${
+                    radiosChecked ? 'text-[#15803D]' : 'text-[#8E8E93]'
+                  }`}
+                />
+                <div className="space-y-1">
+                  <div className="text-base font-bold text-[#1C1C1E]">
+                    VHF radio channels confirmed
+                  </div>
+                  <div className="text-sm text-[#3A3A3C]">
+                    Alpha on Ch 1, Bravo on Ch 2 · Signed under Commander{' '}
+                    <span className="font-mono font-bold">{rescue.commander_reference}</span>.
+                  </div>
+                </div>
+              </button>
+            </Card>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <SecondaryButton
+                onClick={() => setReviewStep('WEATHER')}
+                icon={<ArrowLeft size={20} />}
+                className="w-full"
+              >
+                Back: Weather
+              </SecondaryButton>
+              <PrimaryButton
+                size="lg"
+                onClick={() => {
+                  areaPrecacheService.triggerAreaPrecache(rescue, {
+                    triggeredFrom: 'Step 06 Confirm & Start Operation',
+                  });
+                  onConfirmAndStart();
+                }}
+                disabled={!isConfirmed}
+                icon={<Compass size={22} />}
+                className="w-full"
+              >
+                Confirm &amp; Start
+              </PrimaryButton>
+            </div>
           </div>
-        </Card>
-
-        {/* Action Buttons */}
-        <div className="flex items-center justify-between pt-2">
-          <SecondaryButton onClick={onBack} icon={<ArrowLeft size={16} />}>
-            Back to search plan
-          </SecondaryButton>
-          <PrimaryButton
-            onClick={() => {
-              areaPrecacheService.triggerAreaPrecache(rescue, {
-                triggeredFrom: 'Step 06 Confirm & Start Operation',
-              });
-              onConfirmAndStart();
-            }}
-            disabled={!isConfirmed}
-            icon={<Compass size={16} />}
-          >
-            Confirm and start operation
-          </PrimaryButton>
-        </div>
+        )}
       </div>
     </div>
   );

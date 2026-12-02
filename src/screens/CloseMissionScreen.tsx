@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import {
-  FileCheck,
   CheckCircle2,
   Clock,
   Download,
+  FileCheck,
+  HardDrive,
   Printer,
   RotateCcw,
-  ArrowLeft,
-  HardDrive,
-  X,
 } from 'lucide-react';
-import { Card, ComplianceNotice, PrimaryButton, SecondaryButton, StatusBadge, StepHeader } from '../components/Common';
+import {
+  Card,
+  ComplianceNotice,
+  PrimaryButton,
+  SecondaryButton,
+  StepHeader,
+} from '../components/Common';
 import { AuditEvent, MissionClosure, Rescue } from '../types';
 
 interface CloseMissionScreenProps {
@@ -27,6 +31,9 @@ export const CloseMissionScreen: React.FC<CloseMissionScreenProps> = ({
   onReopen,
 }) => {
   const isCompleted = rescue.status === 'COMPLETED';
+  const [subView, setSubView] = useState<'RECONCILE' | 'TIMELINE'>(
+    isCompleted ? 'TIMELINE' : 'RECONCILE'
+  );
 
   const [outcome, setOutcome] = useState(
     rescue.closure?.outcome || 'Subject located safe · transported to base'
@@ -40,7 +47,6 @@ export const CloseMissionScreen: React.FC<CloseMissionScreenProps> = ({
   const [equipmentReconciled, setEquipmentReconciled] = useState(
     rescue.closure?.equipment_reconciled ?? true
   );
-  const [showExportModal, setShowExportModal] = useState(false);
 
   const canFinalize =
     alphaReconciled && bravoReconciled && equipmentReconciled && outcome.trim().length > 0;
@@ -88,78 +94,86 @@ export const CloseMissionScreen: React.FC<CloseMissionScreenProps> = ({
       timestamp: '2026-10-27T12:18:00Z',
     },
     {
-      time_utc: '12:24',
-      title: 'Team update received',
-      details: 'Radio liaison · team link then offline',
-      timestamp: '2026-10-27T12:24:00Z',
-    },
-    {
       time_utc: '12:28',
       title: 'Candidate C-01 reviewed',
       details: 'Assigned for ground physical verification',
       timestamp: '2026-10-27T12:28:00Z',
     },
+  ];
+
+  const checklistItems = [
     {
-      time_utc: '12:35',
-      title: 'Mission closed and sealed',
-      details: 'All 14 personnel and equipment accounted for',
-      timestamp: '2026-10-27T12:35:00Z',
+      id: 'alpha',
+      label: 'Team Alpha (8 searchers) accounted for',
+      checked: alphaReconciled,
+      toggle: () => !isCompleted && setAlphaReconciled((v) => !v),
+    },
+    {
+      id: 'bravo',
+      label: 'Team Bravo (6 searchers) accounted for',
+      checked: bravoReconciled,
+      toggle: () => !isCompleted && setBravoReconciled((v) => !v),
+    },
+    {
+      id: 'gear',
+      label: 'All radios, UAVs, and GPS units returned',
+      checked: equipmentReconciled,
+      toggle: () => !isCompleted && setEquipmentReconciled((v) => !v),
     },
   ];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#F4F7F5] overflow-y-auto hig-scroll-view">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F2F2F7] overflow-y-auto hig-scroll-view">
       <StepHeader
-        stepNumber="09 / 09"
-        stepTitle="COMPLETED RECORD & AUDIT"
+        stepNumber="09"
+        stepTitle="Closeout & Audit"
         missionRef={rescue.mission_reference}
+        onBack={onBackToOperation}
+        backLabel="Active Op"
       />
 
-      <div className="p-4 sm:p-6 pb-8 hig-safe-area max-w-5xl mx-auto w-full space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono font-bold text-sm bg-[#E1ECE8] text-[#064E3B] px-2.5 py-0.5 rounded-md border border-[#A7C7BE]">
-                {rescue.mission_reference}
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold text-[#081820] tracking-tight">
-                {isCompleted ? 'Mission Audit Record (Closed)' : 'Close Mission & Reconciliation'}
-              </h1>
-            </div>
-            <p className="text-sm text-[#1E3831] mt-0.5">
-              3-Year 2 C.F.R. § 200.334 Statutory Grant Compliance Log · Commander{' '}
-              {rescue.commander_reference}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <SecondaryButton onClick={onBackToOperation} icon={<ArrowLeft size={16} />}>
-              Back to Operation
-            </SecondaryButton>
-            <PrimaryButton onClick={() => setShowExportModal(true)} icon={<Download size={16} />}>
-              Export Audit Package
-            </PrimaryButton>
-          </div>
+      <div className="p-4 sm:p-6 pb-10 hig-safe-area max-w-3xl mx-auto w-full space-y-5">
+        <div className="hig-segmented-control" role="tablist" aria-label="Closeout views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'RECONCILE'}
+            onClick={() => setSubView('RECONCILE')}
+            className={`hig-segment-btn ${subView === 'RECONCILE' ? 'active' : ''}`}
+          >
+            Reconcile &amp; Close
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'TIMELINE'}
+            onClick={() => setSubView('TIMELINE')}
+            className={`hig-segment-btn ${subView === 'TIMELINE' ? 'active' : ''}`}
+          >
+            Audit Log &amp; Export
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left Column: Closure Form & Reconciliation (7 Cols) */}
-          <div className="lg:col-span-7 space-y-4">
-            <Card className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[#CBD8D4] pb-3">
-                <span className="text-base font-bold text-[#081820]">
-                  Mission Outcome &amp; Debrief Notes
+        {subView === 'RECONCILE' && (
+          <div className="space-y-5">
+            <Card className="space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="text-xl font-bold text-[#1C1C1E]">
+                  {isCompleted ? 'Mission Closed & Sealed' : 'Reconcile Mission'}
+                </h1>
+                <span
+                  className={`text-sm font-bold ${
+                    isCompleted ? 'text-[#15803D]' : 'text-[#9A690B]'
+                  }`}
+                >
+                  {isCompleted ? 'Sealed' : 'Open'}
                 </span>
-                <StatusBadge
-                  type={isCompleted ? 'green' : 'amber'}
-                  label={isCompleted ? 'Locked & Sealed' : 'Draft Closeout'}
-                />
               </div>
 
               <div>
                 <label
                   htmlFor="outcome-select"
-                  className="block text-sm font-bold text-[#081820] mb-1.5"
+                  className="block text-sm font-semibold text-[#1C1C1E] mb-2"
                 >
                   Resolution Outcome
                 </label>
@@ -168,7 +182,7 @@ export const CloseMissionScreen: React.FC<CloseMissionScreenProps> = ({
                   disabled={isCompleted}
                   value={outcome}
                   onChange={(e) => setOutcome(e.target.value)}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#8BA39B] text-[#081820] bg-[#F6F9F7] disabled:opacity-80"
+                  className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] disabled:opacity-75"
                 >
                   <option value="Subject located safe · transported to base">
                     Subject located safe · transported to base
@@ -189,189 +203,120 @@ export const CloseMissionScreen: React.FC<CloseMissionScreenProps> = ({
               <div>
                 <label
                   htmlFor="debrief-notes"
-                  className="block text-sm font-bold text-[#081820] mb-1.5"
+                  className="block text-sm font-semibold text-[#1C1C1E] mb-2"
                 >
-                  Commander Debrief &amp; Findings Notes
+                  Commander Debrief Notes
                 </label>
                 <textarea
                   id="debrief-notes"
-                  rows={4}
+                  rows={3}
                   disabled={isCompleted}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#8BA39B] text-[#081820] bg-[#F6F9F7] disabled:opacity-80 leading-relaxed"
+                  className="w-full p-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] disabled:opacity-75"
                 />
               </div>
 
-              {/* Mandatory Personnel & Equipment Reconciliation Checklist (Row >= 44pt) */}
-              <div className="pt-3 border-t border-[#CBD8D4] space-y-2.5">
-                <span className="text-sm font-bold text-[#081820] block">
-                  Mandatory Reconciliation Checklist (2 C.F.R. § 200)
+              <div className="space-y-3 pt-2 border-t border-[#D1D1D6]">
+                <span className="text-sm font-bold text-[#1C1C1E] block">
+                  Personnel &amp; Equipment Check
                 </span>
-
-                <label className="min-h-[48px] flex items-center gap-3 p-3 rounded-xl bg-[#F6F9F7] border border-[#CBD8D4] cursor-pointer text-sm text-[#081820]">
-                  <input
-                    type="checkbox"
+                {checklistItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={item.checked}
                     disabled={isCompleted}
-                    checked={alphaReconciled}
-                    onChange={(e) => setAlphaReconciled(e.target.checked)}
-                    className="h-5 w-5 rounded accent-[#0B6758] shrink-0 cursor-pointer"
-                  />
-                  <span>Team Alpha (8 searchers) accounted for and stood down safely</span>
-                </label>
-
-                <label className="min-h-[48px] flex items-center gap-3 p-3 rounded-xl bg-[#F6F9F7] border border-[#CBD8D4] cursor-pointer text-sm text-[#081820]">
-                  <input
-                    type="checkbox"
-                    disabled={isCompleted}
-                    checked={bravoReconciled}
-                    onChange={(e) => setBravoReconciled(e.target.checked)}
-                    className="h-5 w-5 rounded accent-[#0B6758] shrink-0 cursor-pointer"
-                  />
-                  <span>Team Bravo (6 searchers) accounted for and stood down safely</span>
-                </label>
-
-                <label className="min-h-[48px] flex items-center gap-3 p-3 rounded-xl bg-[#F6F9F7] border border-[#CBD8D4] cursor-pointer text-sm text-[#081820]">
-                  <input
-                    type="checkbox"
-                    disabled={isCompleted}
-                    checked={equipmentReconciled}
-                    onChange={(e) => setEquipmentReconciled(e.target.checked)}
-                    className="h-5 w-5 rounded accent-[#0B6758] shrink-0 cursor-pointer"
-                  />
-                  <span>All radios, UAV airframes, batteries, and GPS units returned to armory</span>
-                </label>
-              </div>
-
-              {/* Finalize Button */}
-              <div className="pt-2">
-                {!isCompleted ? (
-                  <PrimaryButton
-                    onClick={handleFinalize}
-                    disabled={!canFinalize}
-                    className="w-full"
-                    icon={<FileCheck size={17} />}
+                    onClick={item.toggle}
+                    className={`w-full min-h-[64px] p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition-all cursor-pointer disabled:cursor-default ${
+                      item.checked
+                        ? 'bg-[#E8F8EE] border-[#34C759]'
+                        : 'bg-[#F2F2F7] border-[#D1D1D6]'
+                    }`}
                   >
-                    Finalize, Seal &amp; Close Mission
-                  </PrimaryButton>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm text-[#064E3B] font-semibold flex items-center gap-2">
-                      <CheckCircle2 size={18} className="text-[#0B6758]" />
-                      <span>
-                        Cryptographically sealed under Commander {rescue.commander_reference}
-                      </span>
-                    </span>
-                    <SecondaryButton onClick={onReopen} icon={<RotateCcw size={15} />}>
-                      Reopen Mission
-                    </SecondaryButton>
-                  </div>
-                )}
+                    <CheckCircle2
+                      size={24}
+                      className={item.checked ? 'text-[#15803D] shrink-0' : 'text-[#8E8E93] shrink-0'}
+                    />
+                    <span className="text-base font-medium text-[#1C1C1E]">{item.label}</span>
+                  </button>
+                ))}
               </div>
+
+              {!isCompleted ? (
+                <PrimaryButton
+                  size="lg"
+                  onClick={handleFinalize}
+                  disabled={!canFinalize}
+                  icon={<FileCheck size={22} />}
+                  className="w-full"
+                >
+                  Finalize, Seal &amp; Close Mission
+                </PrimaryButton>
+              ) : (
+                <SecondaryButton
+                  onClick={onReopen}
+                  icon={<RotateCcw size={20} />}
+                  className="w-full"
+                >
+                  Reopen Mission
+                </SecondaryButton>
+              )}
             </Card>
 
             <ComplianceNotice />
           </div>
+        )}
 
-          {/* Right Column: Chronological Audit Log (5 Cols) */}
-          <div className="lg:col-span-5 space-y-4">
+        {subView === 'TIMELINE' && (
+          <div className="space-y-5">
             <Card className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[#CBD8D4] pb-3">
-                <span className="text-base font-bold text-[#081820] flex items-center gap-2">
-                  <Clock size={17} className="text-[#0B6758]" />
-                  <span>Chronological Audit Event Log</span>
-                </span>
-                <span className="text-xs font-mono font-semibold text-[#1E3831]">
-                  UTC Timestamped
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-[#1C1C1E] flex items-center gap-2">
+                  <Clock size={20} className="text-[#007AFF]" />
+                  <span>Chronological Audit Log</span>
+                </h2>
+                <span className="text-xs font-mono text-[#636366]">UTC</span>
               </div>
 
-              <div className="divide-y divide-[#CBD8D4]">
+              <div className="divide-y divide-[#D1D1D6]">
                 {auditEvents.map((evt, idx) => (
-                  <div key={idx} className="hig-list-row py-3 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-sm text-[#081820]">{evt.title}</span>
-                      <span className="font-mono text-xs font-bold text-[#064E3B] bg-[#E1ECE8] px-2 py-0.5 rounded-md tabular-nums shrink-0">
+                  <div key={idx} className="py-3.5 space-y-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-bold text-base text-[#1C1C1E]">{evt.title}</span>
+                      <span className="font-mono text-xs text-[#636366] tabular-nums shrink-0">
                         {evt.time_utc} UTC
                       </span>
                     </div>
-                    <p className="text-xs text-[#1E3831] leading-relaxed">
-                      {evt.details}
-                    </p>
+                    <p className="text-sm text-[#3A3A3C]">{evt.details}</p>
                   </div>
                 ))}
               </div>
             </Card>
 
-            <div className="bg-white text-[#1C1C1E] rounded-2xl p-4 sm:p-5 space-y-2 border border-[#D1D1D6] shadow-2xs">
-              <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#007AFF]">
-                <HardDrive size={15} />
-                <span>DEVICE ABER-04 · ENCRYPTED FLASH</span>
+            <Card className="space-y-4">
+              <div className="flex items-center gap-2.5 text-sm font-mono font-bold text-[#007AFF]">
+                <HardDrive size={18} />
+                <span>DEVICE ABER-04 · SHA-256 SEAL VERIFIED</span>
               </div>
-              <div className="text-xs text-[#1C1C1E] font-mono font-semibold">
-                SHA-256: 7f8a9d04...b12c8e39
-              </div>
-              <div className="text-xs text-[#636366]">
-                Immutable audit block compliant with grant recordkeeping rules.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Sheet: Export Audit Package (Explicit Dismissal, >= 44pt buttons) */}
-        {showExportModal && (
-          <div
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
-            onClick={() => setShowExportModal(false)}
-          >
-            <div
-              className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-[#B8C9C3]"
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-            >
-              <div className="flex items-center justify-between border-b border-[#CBD8D4] pb-3">
-                <div className="flex items-center gap-2">
-                  <Download size={19} className="text-[#0B6758]" />
-                  <h3 className="font-bold text-base text-[#081820]">
-                    Export 2 C.F.R. § 200 Audit Package
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowExportModal(false)}
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#1E3831] hover:bg-[#EDF2EF] cursor-pointer"
-                  aria-label="Close modal"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <PrimaryButton
+                  onClick={handleDownloadJson}
+                  icon={<Download size={20} />}
+                  className="w-full"
                 >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="text-sm text-[#1E3831] leading-relaxed">
-                Download a tamper-evident audit manifest for mission{' '}
-                <strong className="text-[#081820]">{rescue.mission_reference}</strong> (
-                {rescue.mission_name}) containing all timestamped model inputs, radio logs, and
-                personnel accounting records.
-              </div>
-
-              <div className="p-3.5 bg-[#F6F9F7] rounded-xl border border-[#CBD8D4] text-xs font-mono space-y-1 text-[#081820]">
-                <div>File: {rescue.mission_reference}_2CFR200_Audit.json</div>
-                <div>Size: ~14.8 KB</div>
-                <div>Hash: SHA-256 Seal verified</div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[#CBD8D4]">
-                <SecondaryButton onClick={() => setShowExportModal(false)}>
-                  Close
-                </SecondaryButton>
-                <SecondaryButton onClick={() => window.print()} icon={<Printer size={16} />}>
-                  Print Report
-                </SecondaryButton>
-                <PrimaryButton onClick={handleDownloadJson} icon={<Download size={16} />}>
-                  Download JSON
+                  Download JSON Audit
                 </PrimaryButton>
+                <SecondaryButton
+                  onClick={() => window.print()}
+                  icon={<Printer size={20} />}
+                  className="w-full"
+                >
+                  Print Summary
+                </SecondaryButton>
               </div>
-            </div>
+            </Card>
           </div>
         )}
       </div>

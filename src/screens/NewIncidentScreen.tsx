@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { Card, PrimaryButton, SecondaryButton, PrivateByDefaultNotice, StepHeader } from '../components/Common';
-import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import {
+  Card,
+  PrimaryButton,
+  PrivateByDefaultNotice,
+  SecondaryButton,
+  StepHeader,
+} from '../components/Common';
 
 interface NewIncidentScreenProps {
   initialValues: {
@@ -25,9 +31,11 @@ export const NewIncidentScreen: React.FC<NewIncidentScreenProps> = ({
   onCancel,
   onNext,
 }) => {
-  const [missionName, setMissionName] = useState(initialValues.mission_name || 'Bannau Brycheiniog');
+  const [missionName, setMissionName] = useState(
+    initialValues.mission_name || 'Bannau Brycheiniog'
+  );
   const [missionRef, setMissionRef] = useState(initialValues.mission_reference || 'SAR-027');
-  const [agency, setAgency] = useState(initialValues.agency || 'Upland SAR · Example agency');
+  const [agency, setAgency] = useState(initialValues.agency || 'Upland SAR');
   const [commanderRef, setCommanderRef] = useState(initialValues.commander_reference || 'C-01');
   const [subjectRef, setSubjectRef] = useState(initialValues.subject_reference || 'Subject S-01');
 
@@ -43,90 +51,113 @@ export const NewIncidentScreen: React.FC<NewIncidentScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#F4F7F5] overflow-y-auto hig-scroll-view">
-      <StepHeader stepNumber="02 / 09" stepTitle="SETUP 1 OF 3" missionRef={missionRef} />
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F2F2F7] overflow-y-auto hig-scroll-view">
+      <StepHeader
+        stepNumber="02 / 04"
+        stepTitle="Incident Identity"
+        missionRef={missionRef}
+        onBack={onCancel}
+        backLabel="Missions"
+      />
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-6 pb-8 max-w-2xl mx-auto w-full space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="p-4 sm:p-6 pb-10 hig-safe-area max-w-2xl mx-auto w-full space-y-6"
+      >
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#1C2E2A] tracking-tight">
-            New incident setup
-          </h1>
-          <p className="text-xs text-[#5A706A] mt-0.5">
-            Step 1 of 3 · Initialize mission audit file and dispatch references
+          <h1 className="text-2xl font-bold text-[#1C1C1E] tracking-tight">New Incident Setup</h1>
+          <p className="text-sm text-[#636366] mt-1">
+            Step 1 of 3 · Enter mission and dispatch references.
           </p>
         </div>
 
-        <Card className="space-y-4">
+        <Card className="space-y-5">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
+            <label
+              htmlFor="mission-name-input"
+              className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+            >
               Mission Name
             </label>
             <input
+              id="mission-name-input"
               type="text"
               required
               value={missionName}
               onChange={(e) => setMissionName(e.target.value)}
               placeholder="e.g. Bannau Brycheiniog"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] focus:ring-1 focus:ring-[#0B6758] bg-[#F4F6F5]"
+              className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
+              <label
+                htmlFor="mission-ref-input"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
                 Mission Reference
               </label>
               <input
+                id="mission-ref-input"
                 type="text"
                 required
                 value={missionRef}
                 onChange={(e) => setMissionRef(e.target.value)}
-                placeholder="e.g. SAR-026"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm font-mono text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] focus:ring-1 focus:ring-[#0B6758] bg-[#F4F6F5]"
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] font-mono text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
-                Dispatch / Agency
+              <label
+                htmlFor="agency-input"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
+                Dispatch Agency
               </label>
               <input
+                id="agency-input"
                 type="text"
                 required
                 value={agency}
                 onChange={(e) => setAgency(e.target.value)}
-                placeholder="e.g. Upland SAR · Example agency"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] focus:ring-1 focus:ring-[#0B6758] bg-[#F4F6F5]"
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
-                Commander Reference
+              <label
+                htmlFor="commander-input"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
+                Commander ID
               </label>
               <input
+                id="commander-input"
                 type="text"
                 required
                 value={commanderRef}
                 onChange={(e) => setCommanderRef(e.target.value)}
-                placeholder="e.g. C-01"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm font-mono text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] focus:ring-1 focus:ring-[#0B6758] bg-[#F4F6F5]"
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] font-mono text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
-                Subject Reference
+              <label
+                htmlFor="subject-input"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
+                Subject Tag
               </label>
               <input
+                id="subject-input"
                 type="text"
                 required
                 value={subjectRef}
                 onChange={(e) => setSubjectRef(e.target.value)}
-                placeholder="e.g. Subject S-01"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] focus:ring-1 focus:ring-[#0B6758] bg-[#F4F6F5]"
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
               />
             </div>
           </div>
@@ -134,12 +165,12 @@ export const NewIncidentScreen: React.FC<NewIncidentScreenProps> = ({
 
         <PrivateByDefaultNotice />
 
-        <div className="flex items-center justify-between pt-2">
-          <SecondaryButton onClick={onCancel} icon={<ArrowLeft size={16} />}>
-            Back to workspace
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <SecondaryButton onClick={onCancel} icon={<ArrowLeft size={20} />} className="w-full">
+            Cancel
           </SecondaryButton>
-          <PrimaryButton type="submit" icon={<ArrowRight size={16} />}>
-            Next: Last-known location
+          <PrimaryButton type="submit" icon={<ArrowRight size={20} />} className="w-full">
+            Next: Location
           </PrimaryButton>
         </div>
       </form>

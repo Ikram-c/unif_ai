@@ -4,68 +4,62 @@ import {
   Info,
   CheckCircle2,
   Radio,
-  HardDrive,
   Compass,
   FileText,
-  Camera,
   Layers,
   AlertTriangle,
-  Eye,
-  Hand,
-  Moon,
-  Sun,
-  ZoomIn,
   CloudDownload,
   RefreshCw,
+  Users,
+  CloudRain,
+  ArrowLeft,
 } from 'lucide-react';
-import { AppSettings, FieldLightingCondition, FieldUiScale, Rescue, ServerStatus } from '../types';
+import { Rescue, ServerStatus } from '../types';
 import { rescueRepository } from '../data/RescueRepository';
-import { settingsStore } from '../data/SettingsStore';
 import { areaPrecacheService, PrecacheSnapshot } from '../core/AreaPrecacheService';
 
+export type ActiveOpTab = 'MAP' | 'TEAMS' | 'WEATHER' | 'LOG';
+
 /**
- * Apple HIG App Icon Squircle Brand Header (Pure Vector Icon — No Raster/Art Graphics)
+ * Apple HIG App Icon Squircle Brand Header (Pure Vector Icon, Zero Pill Clutter)
  */
 export const AberTechBrand: React.FC<{
   subtitle?: string;
   className?: string;
   dark?: boolean;
-}> = ({ subtitle = 'SR Portal', className = '', dark = false }) => {
+}> = ({ subtitle = 'Mountain Rescue', className = '', dark = false }) => {
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <div
-        className="w-10 h-10 hig-app-icon bg-[#007AFF] text-white flex items-center justify-center shrink-0 shadow-xs"
+        className="w-11 h-11 hig-app-icon bg-[#007AFF] text-white flex items-center justify-center shrink-0 shadow-xs"
         aria-hidden="true"
       >
-        <Compass size={22} strokeWidth={2.25} />
+        <Compass size={24} strokeWidth={2.25} />
       </div>
-      <div className="flex flex-col leading-tight select-none">
-        <div className="flex items-center gap-2">
-          <span
-            className={`font-sans font-bold text-base tracking-tight ${
-              dark ? 'text-white' : 'text-[#1C1C1E]'
-            }`}
-          >
-            AberTech
-          </span>
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider bg-[#E8F2FF] text-[#0062CC] px-2 py-0.5 rounded-full border border-[#007AFF]/20">
-            SAR
-          </span>
-        </div>
+      <div className="flex flex-col leading-tight select-none min-w-0">
         <span
-          className={`text-xs font-medium mt-0.5 ${
-            dark ? 'text-[#AEAEB2]' : 'text-[#636366]'
+          className={`font-sans font-bold text-lg tracking-tight whitespace-nowrap ${
+            dark ? 'text-white' : 'text-[#1C1C1E]'
           }`}
         >
-          {subtitle}
+          AberTech
         </span>
+        {subtitle && (
+          <span
+            className={`text-xs font-medium truncate ${
+              dark ? 'text-[#AEAEB2]' : 'text-[#636366]'
+            }`}
+          >
+            {subtitle}
+          </span>
+        )}
       </div>
     </div>
   );
 };
 
 /**
- * Clean Apple HIG Grouped Card Surface (Replaces legacy mountain graphic card — Zero Art/Graphics)
+ * Clean Apple HIG Grouped Card Surface
  */
 export const MountainHorizonCard: React.FC<{
   children: React.ReactNode;
@@ -77,7 +71,7 @@ export const MountainHorizonCard: React.FC<{
     <div
       onClick={onClick}
       className={`relative overflow-hidden rounded-2xl bg-white text-[#1C1C1E] border border-[#D1D1D6] shadow-xs ${
-        onClick ? 'cursor-pointer hover:border-[#007AFF] transition-colors' : ''
+        onClick ? 'cursor-pointer hover:border-[#007AFF] active:scale-[0.99] transition-all' : ''
       } ${className}`}
     >
       <div className="relative z-10">{children}</div>
@@ -86,7 +80,7 @@ export const MountainHorizonCard: React.FC<{
 };
 
 /**
- * Apple HIG Activity Ring (Cumulative progress ring with stroke-dasharray: 100)
+ * Apple HIG Activity Ring (Cumulative progress ring)
  */
 export const ActivityRing: React.FC<{
   percentage: number;
@@ -97,8 +91,8 @@ export const ActivityRing: React.FC<{
   dark?: boolean;
 }> = ({
   percentage,
-  size = 38,
-  strokeWidth = 4,
+  size = 42,
+  strokeWidth = 4.5,
   color = '#007AFF',
   label,
   dark = false,
@@ -110,11 +104,11 @@ export const ActivityRing: React.FC<{
 
   return (
     <div
-      className="inline-flex items-center gap-2"
+      className="inline-flex items-center gap-2.5"
       title={label ? `${label}: ${clamped}%` : `${clamped}%`}
     >
       <div
-        className="relative inline-flex items-center justify-center"
+        className="relative inline-flex items-center justify-center shrink-0"
         style={{ width: size, height: size }}
       >
         <svg className="w-full h-full -rotate-90" viewBox={`0 0 ${size} ${size}`}>
@@ -141,7 +135,7 @@ export const ActivityRing: React.FC<{
           />
         </svg>
         <span
-          className={`absolute text-[10px] font-mono font-bold tabular-nums ${
+          className={`absolute text-[11px] font-mono font-bold tabular-nums ${
             dark ? 'text-white' : 'text-[#1C1C1E]'
           }`}
         >
@@ -150,7 +144,7 @@ export const ActivityRing: React.FC<{
       </div>
       {label && (
         <span
-          className={`text-xs font-medium ${
+          className={`text-sm font-medium ${
             dark ? 'text-[#AEAEB2]' : 'text-[#3A3A3C]'
           }`}
         >
@@ -162,128 +156,7 @@ export const ActivityRing: React.FC<{
 };
 
 /**
- * Apple HIG Segmented Quick Controls for Dynamic Type Scaling & Appearance
- */
-export const FieldVisibilityQuickControls: React.FC<{ compact?: boolean }> = ({
-  compact = false,
-}) => {
-  const [settings, setSettings] = useState<AppSettings>(settingsStore.settings);
-
-  useEffect(() => {
-    return settingsStore.subscribe(setSettings);
-  }, []);
-
-  const handleScaleChange = (scale: FieldUiScale) => {
-    settingsStore.update((s) => ({ ...s, uiScale: scale }));
-  };
-
-  const handleCycleLighting = () => {
-    const order: FieldLightingCondition[] = [
-      'daylight-field',
-      'poor-light-hivis',
-      'night-vision',
-    ];
-    const currentIdx = order.indexOf(settings.lightingCondition || 'daylight-field');
-    const next = order[(currentIdx + 1) % order.length];
-    settingsStore.update((s) => ({
-      ...s,
-      lightingCondition: next,
-      darkMode: next === 'night-vision',
-    }));
-  };
-
-  const handleToggleGloveMode = () => {
-    settingsStore.update((s) => ({ ...s, gloveMode: !s.gloveMode }));
-  };
-
-  const lightingLabels: Record<FieldLightingCondition, string> = {
-    'daylight-field': 'Light',
-    'poor-light-hivis': 'High Contrast',
-    'night-vision': 'Dark',
-  };
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div
-        className="inline-flex items-center bg-[#E5E5EA] rounded-xl p-0.5"
-        role="group"
-        aria-label="Dynamic Type UI scale"
-      >
-        <span className="hidden 2xl:inline-flex items-center gap-1 px-2.5 text-xs font-medium text-[#3A3A3C]">
-          <ZoomIn size={14} className="text-[#007AFF]" />
-          <span>Text:</span>
-        </span>
-        {(
-          [
-            { id: 'standard', label: '100%', title: 'Standard Dynamic Type' },
-            { id: 'weather-lg', label: '115%', title: 'Large Dynamic Type' },
-            { id: 'storm-xl', label: '130%', title: 'Extra Large Dynamic Type' },
-          ] as const
-        ).map((opt) => {
-          const active = (settings.uiScale || 'standard') === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleScaleChange(opt.id)}
-              title={opt.title}
-              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
-                active
-                  ? 'bg-white text-[#1C1C1E] shadow-2xs'
-                  : 'text-[#3A3A3C] hover:text-[#1C1C1E]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        onClick={handleCycleLighting}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-          settings.lightingCondition === 'night-vision'
-            ? 'bg-[#1C1C1E] text-white border-[#38383A]'
-            : settings.lightingCondition === 'poor-light-hivis'
-            ? 'bg-white text-[#1C1C1E] border-[#1C1C1E]'
-            : 'bg-white text-[#1C1C1E] border-[#D1D1D6]'
-        }`}
-        title="Switch appearance between Light, High Contrast, and Dark Mode"
-      >
-        {settings.lightingCondition === 'night-vision' ? (
-          <Moon size={14} className="text-[#0A84FF]" />
-        ) : settings.lightingCondition === 'poor-light-hivis' ? (
-          <Eye size={14} className="text-[#007AFF]" />
-        ) : (
-          <Sun size={14} className="text-[#FF9500]" />
-        )}
-        <span>{lightingLabels[settings.lightingCondition || 'daylight-field']}</span>
-      </button>
-
-      {!compact && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={settings.gloveMode !== false}
-          onClick={handleToggleGloveMode}
-          className={`hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-            settings.gloveMode
-              ? 'bg-[#E8F2FF] text-[#0062CC] border-[#007AFF]/30'
-              : 'bg-white text-[#3A3A3C] border-[#D1D1D6]'
-          }`}
-          title="Toggle 44pt+ touch targets for wet screens and gloves"
-        >
-          <Hand size={14} className="text-[#007AFF]" />
-          <span>Touch: {settings.gloveMode ? '44pt+' : 'Std'}</span>
-        </button>
-      )}
-    </div>
-  );
-};
-
-/**
- * Apple HIG Top Navigation Status Bar
+ * Slim, Calm Top Connection & Offline Cache Strip (Respects Mobile Sticky Cap)
  */
 export const DualStatusHeader: React.FC<{
   lastSavedUtc?: string;
@@ -309,80 +182,66 @@ export const DualStatusHeader: React.FC<{
   }, []);
 
   return (
-    <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 bg-white/95 backdrop-blur-md text-xs">
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
-        {/* Local Persistence Pill */}
-        <div
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F2F2F7] text-[#1C1C1E] border border-[#D1D1D6] font-medium whitespace-nowrap shrink-0"
-          title="Incident metadata and audit records are saved to local storage."
-        >
-          <CheckCircle2 size={14} className="text-[#34C759] shrink-0" />
-          <span>
-            Saved locally ·{' '}
-            <span className="font-mono font-semibold tabular-nums">{lastSavedUtc}</span>
+    <div className="hidden lg:flex items-center justify-between gap-4 px-6 py-2.5 bg-white/95 backdrop-blur-md border-b border-[#D1D1D6] text-sm">
+      <div className="flex items-center gap-4 text-[#3A3A3C] min-w-0">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <CheckCircle2 size={15} className="text-[#34C759] shrink-0" />
+          <span>Saved locally</span>
+          <span aria-hidden="true" className="text-[#8E8E93]">·</span>
+          <span className="font-mono font-semibold tabular-nums text-[#1C1C1E]">
+            {lastSavedUtc}
           </span>
-        </div>
+        </span>
 
-        {/* Radio Link Connectivity Pill */}
+        <span aria-hidden="true" className="text-[#D1D1D6]">|</span>
+
         <button
           type="button"
           onClick={onRefresh || (() => rescueRepository.checkHealth())}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors border ${
-            status.state === 'ONLINE'
-              ? 'bg-[#E8F8EE] text-[#15803D] border-[#34C759]/40'
-              : 'bg-[#FFF8E6] text-[#9A690B] border-[#FF9500]/40 hover:bg-[#FEF3C7]'
-          }`}
-          title="Team radio mesh connection. Tap to check connection."
+          className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium hover:text-[#007AFF] transition-colors cursor-pointer"
+          title="Tap to check radio gateway link"
         >
-          <Radio size={14} className="shrink-0" />
-          <span>
+          <Radio
+            size={15}
+            className={status.state === 'ONLINE' ? 'text-[#34C759]' : 'text-[#FF9500]'}
+          />
+          <span className={status.state === 'ONLINE' ? 'text-[#15803D]' : 'text-[#9A690B]'}>
             {status.state === 'ONLINE'
-              ? 'Team link online'
-              : `Offline mode · last ${lastRadioCheckUtc}`}
+              ? 'Radio link online'
+              : `Offline · last check ${lastRadioCheckUtc}`}
           </span>
         </button>
 
-        {/* Background Area Pre-Cache Pill */}
         {precache.state !== 'IDLE' && (
-          <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono font-semibold whitespace-nowrap shrink-0 border ${
-              precache.state === 'PRECACHING'
-                ? 'bg-[#E8F2FF] text-[#0062CC] border-[#007AFF]/40'
-                : 'bg-[#F2F2F7] text-[#1C1C1E] border-[#D1D1D6]'
-            }`}
-            title={precache.currentTaskLabel}
-          >
-            <CloudDownload
-              size={14}
-              className={`shrink-0 ${
-                precache.state === 'PRECACHING'
-                  ? 'text-[#007AFF] animate-bounce'
-                  : 'text-[#34C759]'
-              }`}
-            />
-            <span>
-              {precache.state === 'PRECACHING'
-                ? `Caching area ${precache.progressPct}% (${precache.tilesLoaded}/${precache.tilesTotal} tiles)`
-                : `Area cached · ${precache.tilesLoaded} tiles · ${precache.weatherSectorsLoaded} wx sectors`}
+          <>
+            <span aria-hidden="true" className="text-[#D1D1D6]">|</span>
+            <span
+              className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-[#1C1C1E]"
+              title={precache.currentTaskLabel}
+            >
+              <CloudDownload
+                size={15}
+                className={
+                  precache.state === 'PRECACHING'
+                    ? 'text-[#007AFF] animate-pulse'
+                    : 'text-[#34C759]'
+                }
+              />
+              <span>
+                {precache.state === 'PRECACHING'
+                  ? `Caching ${precache.progressPct}% (${precache.tilesLoaded}/${precache.tilesTotal})`
+                  : `Offline map ready · ${precache.tilesLoaded} tiles`}
+              </span>
             </span>
-          </div>
+          </>
         )}
-      </div>
-
-      {/* Desktop Dynamic Type & Contrast Controls */}
-      <div className="hidden xl:flex items-center gap-2 shrink-0">
-        <FieldVisibilityQuickControls compact />
-        <div className="hidden 2xl:flex items-center gap-1.5 text-[#3A3A3C] text-xs font-mono font-semibold bg-[#F2F2F7] px-3 py-1.5 rounded-xl border border-[#D1D1D6]">
-          <HardDrive size={14} className="text-[#007AFF]" />
-          <span>{settingsStore.settings.deviceTag}</span>
-        </div>
       </div>
     </div>
   );
 };
 
 /**
- * Apple HIG Background Map Tile & Weather Pre-Cache Status Card
+ * Apple HIG Background Map Tile & Weather Pre-Cache Status Card (Glove-Ready 56px Refresh)
  */
 export const AreaPrecacheBanner: React.FC<{
   rescue: Rescue;
@@ -409,88 +268,56 @@ export const AreaPrecacheBanner: React.FC<{
 
   return (
     <div
-      className={`rounded-2xl border p-4 transition-all bg-white text-[#1C1C1E] ${
-        isCaching
-          ? 'border-[#007AFF] shadow-sm'
-          : 'border-[#D1D1D6] shadow-2xs'
+      className={`rounded-2xl border p-5 transition-all bg-white text-[#1C1C1E] space-y-4 ${
+        isCaching ? 'border-[#007AFF]' : 'border-[#D1D1D6]'
       } ${className}`}
       role="region"
-      aria-label="Search Area Background Pre-Cache Status"
+      aria-label="Offline Area Cache Status"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
           <div
-            className={`w-10 h-10 hig-app-icon flex items-center justify-center shrink-0 ${
+            className={`w-12 h-12 hig-app-icon flex items-center justify-center shrink-0 ${
               isCaching
                 ? 'bg-[#E8F2FF] text-[#007AFF]'
                 : 'bg-[#E8F8EE] text-[#15803D]'
             }`}
           >
-            <CloudDownload size={20} className={isCaching ? 'animate-pulse' : ''} />
+            <CloudDownload size={22} className={isCaching ? 'animate-pulse' : ''} />
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-sm text-[#1C1C1E] tracking-tight">
-                {isCaching
-                  ? 'Downloading Offline Map Tiles & Weather...'
-                  : isReady
-                  ? 'Offline Map & Weather Ready'
-                  : 'Offline Area Cache Standby'}
-              </span>
-              <span
-                className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
-                  isCaching
-                    ? 'bg-[#E8F2FF] text-[#0062CC]'
-                    : 'bg-[#E8F8EE] text-[#15803D]'
-                }`}
-              >
-                {snapshot.progressPct}%
-              </span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-[#F2F2F7] text-[#3A3A3C] border border-[#D1D1D6]">
-                Z11–Z14 · {snapshot.cachedAreaKm2} km²
-              </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="font-bold text-base text-[#1C1C1E]">
+              {isCaching
+                ? `Downloading Offline Area (${snapshot.progressPct}%)`
+                : isReady
+                ? 'Offline Map & Weather Ready'
+                : 'Offline Area Cache Standby'}
             </div>
-
-            <p className="text-xs mt-1 text-[#636366] truncate">
-              {snapshot.currentTaskLabel}
-            </p>
+            <div className="text-sm text-[#636366] font-mono tabular-nums">
+              {snapshot.tilesLoaded}/{snapshot.tilesTotal || 48} map tiles ·{' '}
+              {snapshot.weatherSectorsLoaded}/{snapshot.weatherSectorsTotal || 18} weather sectors ·{' '}
+              {snapshot.cachedAreaKm2} km²
+            </div>
+            {!compact && (
+              <p className="text-xs text-[#636366] truncate">{snapshot.currentTaskLabel}</p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
-          {!compact && (
-            <div className="hidden md:flex items-center gap-2 text-xs font-mono tabular-nums">
-              <div className="px-2.5 py-1 rounded-lg bg-[#F2F2F7] border border-[#D1D1D6] text-[#1C1C1E]">
-                <span className="text-[#636366]">Tiles: </span>
-                <strong>
-                  {snapshot.tilesLoaded}/{snapshot.tilesTotal || 48}
-                </strong>
-              </div>
-              <div className="px-2.5 py-1 rounded-lg bg-[#F2F2F7] border border-[#D1D1D6] text-[#1C1C1E]">
-                <span className="text-[#636366]">Weather: </span>
-                <strong>
-                  {snapshot.weatherSectorsLoaded}/{snapshot.weatherSectorsTotal || 18}
-                </strong>
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleForceResync}
-            disabled={isCaching}
-            className="min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] border border-[#D1D1D6] transition-colors cursor-pointer disabled:opacity-50"
-            title="Refresh offline map tiles and micro-weather sectors"
-          >
-            <RefreshCw size={14} className={isCaching ? 'animate-spin' : ''} />
-            <span>{isCaching ? 'Syncing...' : 'Refresh Cache'}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleForceResync}
+          disabled={isCaching}
+          className="min-h-[56px] px-5 py-3 rounded-2xl text-base font-semibold inline-flex items-center justify-center gap-2 bg-[#E8F2FF] hover:bg-[#D6E8FF] text-[#007AFF] border border-[#007AFF]/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+        >
+          <RefreshCw size={18} className={isCaching ? 'animate-spin' : ''} />
+          <span>{isCaching ? 'Syncing...' : 'Refresh Cache'}</span>
+        </button>
       </div>
 
       {isCaching && (
-        <div className="mt-3 w-full h-1.5 bg-[#E5E5EA] rounded-full overflow-hidden">
+        <div className="w-full h-2.5 bg-[#E5E5EA] rounded-full overflow-hidden">
           <div
             className="h-full bg-[#007AFF] transition-all duration-300 rounded-full"
             style={{ width: `${snapshot.progressPct}%` }}
@@ -502,24 +329,39 @@ export const AreaPrecacheBanner: React.FC<{
 };
 
 /**
- * Apple HIG Navigation Subheader Bar
+ * Calm Screen Subheader Bar with Optional Glove-Sized Back Button
  */
 export const StepHeader: React.FC<{
   stepNumber: string;
   stepTitle: string;
   missionRef?: string;
-}> = ({ stepNumber, stepTitle, missionRef }) => {
+  onBack?: () => void;
+  backLabel?: string;
+}> = ({ stepNumber, stepTitle, missionRef, onBack, backLabel = 'Back' }) => {
   return (
-    <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-md text-[#1C1C1E] border-b border-[#D1D1D6]">
-      <div className="flex items-center gap-2 text-xs font-semibold tracking-tight">
-        <span className="font-mono font-bold text-[#007AFF] bg-[#E8F2FF] px-2 py-0.5 rounded-md tabular-nums">
-          {stepNumber}
-        </span>
-        <span className="text-[#636366]">·</span>
-        <span className="text-[#3A3A3C] font-semibold">{stepTitle}</span>
+    <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur-md text-[#1C1C1E] border-b border-[#D1D1D6]">
+      <div className="flex items-center gap-3 min-w-0">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-[56px] px-4 rounded-2xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] font-semibold text-base inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <ArrowLeft size={20} />
+            <span>{backLabel}</span>
+          </button>
+        )}
+        <div className="flex items-center gap-2 text-sm min-w-0">
+          <span className="font-mono font-bold text-[#007AFF] tabular-nums shrink-0">
+            {stepNumber}
+          </span>
+          <span aria-hidden="true" className="text-[#8E8E93]">·</span>
+          <span className="text-[#3A3A3C] font-semibold truncate">{stepTitle}</span>
+        </div>
       </div>
+
       {missionRef && (
-        <span className="text-xs font-mono font-semibold bg-[#F2F2F7] text-[#1C1C1E] border border-[#D1D1D6] px-2.5 py-0.5 rounded-md tabular-nums">
+        <span className="text-sm font-mono font-bold text-[#1C1C1E] tabular-nums shrink-0 whitespace-nowrap">
           {missionRef}
         </span>
       )}
@@ -528,20 +370,18 @@ export const StepHeader: React.FC<{
 };
 
 /**
- * Apple HIG Callout Banners (CR >= 4.5:1)
+ * Calm Apple HIG Callout Banners
  */
 export const PlanningEstimateNotice: React.FC<{ className?: string }> = ({
   className = '',
 }) => (
   <div
-    className={`bg-[#FFF8E6] border border-[#F59E0B]/40 text-[#78350F] rounded-2xl p-4 flex items-start gap-3 ${className}`}
+    className={`bg-[#FFF8E6] border border-[#FF9500]/40 text-[#78350F] rounded-2xl p-5 flex items-start gap-3.5 ${className}`}
   >
-    <AlertTriangle size={20} className="shrink-0 mt-0.5 text-[#D97706]" />
-    <div className="text-xs sm:text-sm leading-relaxed">
-      <span className="font-semibold block mb-0.5 text-[#1C1C1E]">
-        Planning Estimate
-      </span>
-      Probability contours model kinematic reach under the recorded assumptions. They guide team tasking and do not confirm subject location.
+    <AlertTriangle size={22} className="shrink-0 mt-0.5 text-[#D97706]" />
+    <div className="text-sm leading-relaxed">
+      <span className="font-bold block mb-1 text-[#1C1C1E]">Planning Estimate</span>
+      Probability contours model reach under recorded assumptions. They guide team tasking and do not confirm subject location.
     </div>
   </div>
 );
@@ -550,26 +390,26 @@ export const PrivateByDefaultNotice: React.FC<{ className?: string }> = ({
   className = '',
 }) => (
   <div
-    className={`bg-white border border-[#D1D1D6] text-[#1C1C1E] rounded-2xl p-4 flex items-start gap-3 ${className}`}
+    className={`bg-white border border-[#D1D1D6] text-[#1C1C1E] rounded-2xl p-5 flex items-start gap-3.5 ${className}`}
   >
-    <Info size={20} className="shrink-0 mt-0.5 text-[#007AFF]" />
-    <div className="text-xs sm:text-sm leading-relaxed text-[#3A3A3C]">
-      <span className="font-semibold text-[#1C1C1E] block mb-0.5">Private by Default</span>
-      Incident data remains stored on your device until you explicitly sync with an authorized team gateway.
+    <Info size={22} className="shrink-0 mt-0.5 text-[#007AFF]" />
+    <div className="text-sm leading-relaxed text-[#3A3A3C]">
+      <span className="font-bold text-[#1C1C1E] block mb-1">Stored Locally</span>
+      Incident records stay on this device until you explicitly export or sync them.
     </div>
   </div>
 );
 
 export const ComplianceNotice: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div
-    className={`bg-[#E8F2FF] border border-[#007AFF]/25 text-[#1C1C1E] rounded-2xl p-4 flex items-start gap-3 ${className}`}
+    className={`bg-[#E8F2FF] border border-[#007AFF]/25 text-[#1C1C1E] rounded-2xl p-5 flex items-start gap-3.5 ${className}`}
   >
-    <ShieldAlert size={20} className="shrink-0 mt-0.5 text-[#007AFF]" />
-    <div className="text-xs sm:text-sm leading-relaxed text-[#3A3A3C]">
-      <span className="font-semibold block mb-0.5 text-[#1C1C1E]">
+    <ShieldAlert size={22} className="shrink-0 mt-0.5 text-[#007AFF]" />
+    <div className="text-sm leading-relaxed text-[#3A3A3C]">
+      <span className="font-bold block mb-1 text-[#1C1C1E]">
         2 C.F.R. § 200.334 Audit Retention
       </span>
-      Records are retained locally for 3 years for statutory compliance, with a cryptographic seal generated when the mission closes.
+      Records are retained locally for 3 years with a timestamped seal upon mission closeout.
     </div>
   </div>
 );
@@ -584,8 +424,8 @@ export const Card: React.FC<{
 }> = ({ children, className = '', onClick }) => (
   <div
     onClick={onClick}
-    className={`tactical-card rounded-2xl p-4 sm:p-5 ${
-      onClick ? 'cursor-pointer hover:border-[#007AFF] transition-colors' : ''
+    className={`tactical-card rounded-2xl p-5 sm:p-6 ${
+      onClick ? 'cursor-pointer hover:border-[#007AFF] active:scale-[0.99] transition-all' : ''
     } ${className}`}
   >
     {children}
@@ -593,7 +433,7 @@ export const Card: React.FC<{
 );
 
 /**
- * Apple HIG Semantic Status Pill Badge
+ * Semantic Status Indicator (High-contrast text + icon, never hue-only)
  */
 export const StatusBadge: React.FC<{
   type: 'green' | 'amber' | 'red' | 'neutral';
@@ -602,15 +442,15 @@ export const StatusBadge: React.FC<{
   className?: string;
 }> = ({ type, label, icon, className = '' }) => {
   const styles = {
-    green: 'bg-[#E8F8EE] text-[#15803D] border border-[#34C759]/40',
-    amber: 'bg-[#FFF8E6] text-[#9A690B] border border-[#FF9500]/40',
-    red: 'bg-[#FEE2E2] text-[#991B1B] border border-[#FF3B30]/40',
-    neutral: 'bg-[#F2F2F7] text-[#3A3A3C] border border-[#D1D1D6]',
+    green: 'text-[#15803D]',
+    amber: 'text-[#9A690B]',
+    red: 'text-[#B91C1C]',
+    neutral: 'text-[#3A3A3C]',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${styles[type]} ${className}`}
+      className={`inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap ${styles[type]} ${className}`}
     >
       {icon}
       <span>{label}</span>
@@ -619,7 +459,7 @@ export const StatusBadge: React.FC<{
 };
 
 /**
- * Apple HIG Primary & Secondary Buttons (>= 44x44pt Touch Targets, Filled System Blue & Secondary Gray)
+ * Glove-Ready Primary Button (60px standard, 64px large)
  */
 export const PrimaryButton: React.FC<{
   children: React.ReactNode;
@@ -628,31 +468,23 @@ export const PrimaryButton: React.FC<{
   className?: string;
   icon?: React.ReactNode;
   type?: 'button' | 'submit' | 'reset';
-}> = ({ children, onClick, disabled = false, className = '', icon, type = 'button' }) => (
+  size?: 'md' | 'lg';
+}> = ({
+  children,
+  onClick,
+  disabled = false,
+  className = '',
+  icon,
+  type = 'button',
+  size = 'md',
+}) => (
   <button
     type={type}
     onClick={onClick}
     disabled={disabled}
-    className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] min-w-[44px] rounded-xl font-semibold text-sm text-white bg-[#007AFF] hover:bg-[#0062CC] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs transition-all cursor-pointer ${className}`}
-  >
-    {icon}
-    <span>{children}</span>
-  </button>
-);
-
-export const SecondaryButton: React.FC<{
-  children: React.ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  className?: string;
-  icon?: React.ReactNode;
-  type?: 'button' | 'submit' | 'reset';
-}> = ({ children, onClick, disabled = false, className = '', icon, type = 'button' }) => (
-  <button
-    type={type}
-    onClick={onClick}
-    disabled={disabled}
-    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] min-w-[44px] rounded-xl font-semibold text-sm text-[#007AFF] bg-[#E8F2FF] hover:bg-[#D6E8FF] border border-[#007AFF]/20 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer ${className}`}
+    className={`inline-flex items-center justify-center gap-2.5 px-6 rounded-2xl font-semibold text-white bg-[#007AFF] hover:bg-[#0062CC] active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed shadow-xs transition-all cursor-pointer whitespace-nowrap ${
+      size === 'lg' ? 'min-h-[64px] py-4 text-lg' : 'min-h-[60px] py-3.5 text-base'
+    } ${className}`}
   >
     {icon}
     <span>{children}</span>
@@ -660,43 +492,148 @@ export const SecondaryButton: React.FC<{
 );
 
 /**
- * Apple HIG iOS/iPadOS Translucent Bottom Tab Bar (Missions | Tactical | Evidence | Audit)
+ * Glove-Ready Secondary Button (56px standard, 64px large)
+ */
+export const SecondaryButton: React.FC<{
+  children: React.ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  className?: string;
+  icon?: React.ReactNode;
+  type?: 'button' | 'submit' | 'reset';
+  size?: 'md' | 'lg';
+}> = ({
+  children,
+  onClick,
+  disabled = false,
+  className = '',
+  icon,
+  type = 'button',
+  size = 'md',
+}) => (
+  <button
+    type={type}
+    onClick={onClick}
+    disabled={disabled}
+    className={`inline-flex items-center justify-center gap-2.5 px-5 rounded-2xl font-semibold text-[#007AFF] bg-[#E8F2FF] hover:bg-[#D6E8FF] border border-[#007AFF]/20 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer whitespace-nowrap ${
+      size === 'lg' ? 'min-h-[64px] py-4 text-lg' : 'min-h-[56px] py-3 text-base'
+    } ${className}`}
+  >
+    {icon}
+    <span>{children}</span>
+  </button>
+);
+
+/**
+ * Glove-Ready Destructive / Alert Button (56px-60px)
+ */
+export const DangerButton: React.FC<{
+  children: React.ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  className?: string;
+  icon?: React.ReactNode;
+}> = ({ children, onClick, disabled = false, className = '', icon }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    className={`inline-flex items-center justify-center gap-2.5 px-5 py-3.5 min-h-[60px] rounded-2xl font-semibold text-base text-[#B91C1C] bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FF3B30]/30 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer whitespace-nowrap ${className}`}
+  >
+    {icon}
+    <span>{children}</span>
+  </button>
+);
+
+/**
+ * Glove-Ready Bottom Tab Bar (Dedicated Map | Teams | Weather | Log | Missions)
  */
 export const MobileBottomNav: React.FC<{
   currentStep: number;
-  onNavigateStep: (step: number) => void;
-}> = ({ currentStep, onNavigateStep }) => {
+  activeOpTab: ActiveOpTab;
+  onNavigateOpTab: (tab: ActiveOpTab) => void;
+  onNavigateMissions: () => void;
+  alertCounts?: {
+    lowBattery: number;
+    drifted: number;
+  };
+}> = ({
+  currentStep,
+  activeOpTab,
+  onNavigateOpTab,
+  onNavigateMissions,
+  alertCounts = { lowBattery: 0, drifted: 0 },
+}) => {
+  const isOp = currentStep === 7;
   const items = [
-    { label: 'Missions', step: 1, icon: <Layers size={21} /> },
-    { label: 'Tactical', step: 7, icon: <Compass size={21} /> },
-    { label: 'Evidence', step: 8, icon: <Camera size={21} /> },
-    { label: 'Audit', step: 9, icon: <FileText size={21} /> },
+    {
+      id: 'MAP',
+      label: 'Map',
+      active: isOp && activeOpTab === 'MAP',
+      icon: <Compass size={22} />,
+      onClick: () => onNavigateOpTab('MAP'),
+      hasAlert: false,
+    },
+    {
+      id: 'TEAMS',
+      label: 'Teams',
+      active: isOp && activeOpTab === 'TEAMS',
+      icon: <Users size={22} />,
+      onClick: () => onNavigateOpTab('TEAMS'),
+      hasAlert: alertCounts.lowBattery > 0,
+    },
+    {
+      id: 'WEATHER',
+      label: 'Weather',
+      active: isOp && activeOpTab === 'WEATHER',
+      icon: <CloudRain size={22} />,
+      onClick: () => onNavigateOpTab('WEATHER'),
+      hasAlert: false,
+    },
+    {
+      id: 'LOG',
+      label: 'Log',
+      active: isOp && activeOpTab === 'LOG',
+      icon: <FileText size={22} />,
+      onClick: () => onNavigateOpTab('LOG'),
+      hasAlert: alertCounts.drifted > 0,
+    },
+    {
+      id: 'MISSIONS',
+      label: 'Missions',
+      active: !isOp,
+      icon: <Layers size={22} />,
+      onClick: onNavigateMissions,
+      hasAlert: false,
+    },
   ];
 
   return (
     <nav
-      aria-label="Primary Bottom Navigation"
-      className="lg:hidden shrink-0 bg-white/95 backdrop-blur-md border-t border-[#D1D1D6] px-2 pt-1.5 hig-tab-bar flex items-center justify-around z-30"
+      aria-label="Primary Field Navigation"
+      className="lg:hidden shrink-0 bg-white/95 backdrop-blur-md border-t border-[#D1D1D6] px-1.5 pt-1.5 hig-tab-bar grid grid-cols-5 gap-1 z-30"
     >
-      {items.map((item) => {
-        const isActive =
-          (item.step === 1 && currentStep >= 1 && currentStep <= 6) || currentStep === item.step;
-        return (
-          <button
-            key={item.label}
-            type="button"
-            onClick={() => onNavigateStep(item.step)}
-            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-4 min-h-[48px] min-w-[68px] rounded-xl text-xs transition-colors cursor-pointer ${
-              isActive
-                ? 'text-[#007AFF] font-semibold'
-                : 'text-[#636366] font-medium hover:text-[#1C1C1E]'
-            }`}
-          >
-            {item.icon}
-            <span className="text-[11px] leading-none">{item.label}</span>
-          </button>
-        );
-      })}
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={item.onClick}
+          className={`relative flex flex-col items-center justify-center gap-1 min-h-[58px] rounded-xl text-xs transition-colors active:scale-[0.97] cursor-pointer ${
+            item.active
+              ? 'bg-[#E8F2FF] text-[#007AFF] font-bold'
+              : 'text-[#636366] font-semibold hover:bg-[#F2F2F7]'
+          }`}
+        >
+          {item.icon}
+          <span className="text-[11px] leading-none whitespace-nowrap">{item.label}</span>
+          {item.hasAlert && (
+            <span
+              className="absolute top-1.5 right-2.5 w-2.5 h-2.5 rounded-full bg-[#FF3B30]"
+              aria-label="Alert active"
+            />
+          )}
+        </button>
+      ))}
     </nav>
   );
 };

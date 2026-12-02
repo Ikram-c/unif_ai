@@ -5,28 +5,35 @@ import {
   Camera,
   FileText,
   Settings as SettingsIcon,
-  ShieldCheck,
   X,
-  Globe,
+  Home,
+  Users,
+  CloudRain,
+  ClipboardList,
+  Map as MapIcon,
+  BookOpen,
   Loader2,
 } from 'lucide-react';
 import {
   AberTechBrand,
-  ActivityRing,
+  ActiveOpTab,
   DualStatusHeader,
   MobileBottomNav,
-  MountainHorizonCard,
   PrimaryButton,
   SecondaryButton,
 } from './components/Common';
 import { LandingPage } from './screens/LandingPage';
+import { FieldGuideScreen } from './screens/FieldGuideScreen';
 import { MissionsScreen } from './screens/MissionsScreen';
 import { NewIncidentScreen } from './screens/NewIncidentScreen';
 import { LastKnownLocationScreen } from './screens/LastKnownLocationScreen';
 import { SubjectLastSeenScreen } from './screens/SubjectLastSeenScreen';
 import { SearchPlanScreen } from './screens/SearchPlanScreen';
 import { ResourcesReviewScreen } from './screens/ResourcesReviewScreen';
-import { ActiveOperationScreen } from './screens/ActiveOperationScreen';
+import { ActiveMapScreen } from './screens/ActiveMapScreen';
+import { ActiveTeamsScreen } from './screens/ActiveTeamsScreen';
+import { ActiveWeatherScreen } from './screens/ActiveWeatherScreen';
+import { ActiveLogScreen } from './screens/ActiveLogScreen';
 import { EvidenceReviewScreen } from './screens/EvidenceReviewScreen';
 import { CloseMissionScreen } from './screens/CloseMissionScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -35,12 +42,15 @@ import { rescueRepository } from './data/RescueRepository';
 import { settingsStore } from './data/SettingsStore';
 import { areaPrecacheService } from './core/AreaPrecacheService';
 import { TimeFormat } from './core/TimeFormat';
+import { useActiveOperationState } from './hooks/useActiveOperationState';
 
 export const App: React.FC = () => {
   const [rescues, setRescues] = useState<Rescue[]>(rescueRepository.allRescues);
   const [selectedRescueId, setSelectedRescueId] = useState<string>('SAR-026');
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [currentStep, setCurrentStep] = useState<number>(7);
+  const [activeOpTab, setActiveOpTab] = useState<ActiveOpTab>('MAP');
   const [isLandingPage, setIsLandingPage] = useState<boolean>(true);
+  const [showFieldGuide, setShowFieldGuide] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showLogObservationModal, setShowLogObservationModal] = useState<boolean>(false);
   const [isBuildingModel, setIsBuildingModel] = useState<boolean>(false);
@@ -49,7 +59,7 @@ export const App: React.FC = () => {
   const [wizardDraft, setWizardDraft] = useState({
     mission_name: 'Bannau Brycheiniog',
     mission_reference: 'SAR-027',
-    agency: 'Upland SAR · Example agency',
+    agency: 'Upland SAR',
     commander_reference: 'C-01',
     subject_reference: 'Subject S-02',
     pin: { lat: 51.8685, lon: -3.48 },
@@ -84,21 +94,29 @@ export const App: React.FC = () => {
   }, [selectedRescueId]);
 
   const currentRescue = rescues.find((r) => r.id === selectedRescueId) || rescues[0];
+  const activeOp = useActiveOperationState(currentRescue);
 
-  // Actions
+  const navigateToStep = (step: number, opTab?: ActiveOpTab) => {
+    setIsLandingPage(false);
+    setShowFieldGuide(false);
+    setShowSettings(false);
+    setCurrentStep(step);
+    if (opTab) setActiveOpTab(opTab);
+  };
+
   const handleOpenRescue = (id: string) => {
     setSelectedRescueId(id);
     const rescue = rescues.find((r) => r.id === id);
     if (rescue?.status === 'COMPLETED') {
-      setCurrentStep(9);
+      navigateToStep(9);
     } else {
-      setCurrentStep(7);
+      navigateToStep(7, 'MAP');
     }
   };
 
   const handleOpenAudit = (id: string) => {
     setSelectedRescueId(id);
-    setCurrentStep(9);
+    navigateToStep(9);
   };
 
   const handleNewIncident = () => {
@@ -107,10 +125,9 @@ export const App: React.FC = () => {
       ...prev,
       mission_reference: `SAR-0${nextRefNum}`,
     }));
-    setCurrentStep(2);
+    navigateToStep(2);
   };
 
-  // Step 2 -> Step 3
   const handleStep2Next = (values: {
     mission_name: string;
     mission_reference: string;
@@ -119,10 +136,9 @@ export const App: React.FC = () => {
     subject_reference: string;
   }) => {
     setWizardDraft((prev) => ({ ...prev, ...values }));
-    setCurrentStep(3);
+    navigateToStep(3);
   };
 
-  // Step 3 -> Step 4
   const handleStep3Next = (pin: GeoPosition, label: string, uncertainty: number) => {
     setWizardDraft((prev) => ({
       ...prev,
@@ -130,10 +146,9 @@ export const App: React.FC = () => {
       location_label: label,
       uncertainty_m: uncertainty,
     }));
-    setCurrentStep(4);
+    navigateToStep(4);
   };
 
-  // Step 4 -> Build Model & Step 5
   const handleStep4Build = async (params: {
     travelMode: TravelMode;
     date: string;
@@ -230,13 +245,12 @@ export const App: React.FC = () => {
       const planned = await rescueRepository.runModel(newRescue, now);
       setSelectedRescueId(planned.id);
       setIsBuildingModel(false);
-      setCurrentStep(5);
+      navigateToStep(5);
     } catch {
       setIsBuildingModel(false);
     }
   };
 
-  // Step 6 Confirmation -> Deploy to Step 7
   const handleConfirmAndStart = async () => {
     if (!currentRescue) return;
     const now = new Date();
@@ -263,10 +277,9 @@ export const App: React.FC = () => {
       triggeredFrom: 'Search Plan → Active Operation Transition',
     });
     await rescueRepository.save(updated);
-    setCurrentStep(7);
+    navigateToStep(7, 'MAP');
   };
 
-  // Step 8 Evidence actions
   const handleVerifyCandidate = async (candidateId: string, assignedTeam: string) => {
     if (!currentRescue) return;
     const now = new Date();
@@ -309,12 +322,7 @@ export const App: React.FC = () => {
     ).padStart(2, '0')}`;
 
     const updatedCandidates = (currentRescue.evidence_candidates || []).map((c) =>
-      c.id === candidateId
-        ? {
-            ...c,
-            status: 'rejected' as const,
-          }
-        : c
+      c.id === candidateId ? { ...c, status: 'rejected' as const } : c
     );
 
     const updated: Rescue = {
@@ -334,7 +342,6 @@ export const App: React.FC = () => {
     await rescueRepository.save(updated);
   };
 
-  // Step 9 Close & Reopen
   const handleFinalizeClose = async (closure: MissionClosure) => {
     if (!currentRescue) return;
     const now = new Date();
@@ -376,17 +383,16 @@ export const App: React.FC = () => {
         {
           time_utc: timeStr,
           title: 'Mission reopened',
-          details: `Reopened for ongoing search operations by ${currentRescue.commander_reference}`,
+          details: `Reopened by ${currentRescue.commander_reference}`,
           timestamp: now.toISOString(),
         },
       ],
     };
 
     await rescueRepository.save(updated);
-    setCurrentStep(7);
+    navigateToStep(7, 'MAP');
   };
 
-  // Add observation note
   const handleSaveObservation = async () => {
     if (!currentRescue || !obsNote.trim()) return;
     const now = new Date();
@@ -410,191 +416,161 @@ export const App: React.FC = () => {
     await rescueRepository.save(updated);
     setObsNote('');
     setShowLogObservationModal(false);
+    activeOp.showToast('Observation recorded in 2 C.F.R. § 200 audit log.');
   };
 
-  // Desktop Navigation items grouped clearly
-  const navItems = [
-    { step: 1, label: '01 Field Workspace', icon: <Layers size={18} /> },
-    { step: 5, label: '05 Search Plan & Area', icon: <Globe size={18} /> },
-    { step: 7, label: '07 Active Operation', icon: <Compass size={18} /> },
-    { step: 8, label: '08 Evidence Review', icon: <Camera size={18} /> },
-    { step: 9, label: '09 Audit & Closure', icon: <FileText size={18} /> },
-  ];
+  const isInOp = !isLandingPage && !showFieldGuide && !showSettings && currentStep === 7;
 
   return (
-    <div className="h-dvh w-full overflow-hidden bg-[#F2F2F7] text-[#1C1C1E] flex lg:grid lg:grid-cols-[minmax(272px,296px)_1fr]">
-      {/* 1. Desktop Sidebar — Apple HIG System Grouped Sidebar */}
+    <div className="h-dvh w-full overflow-hidden bg-[#F2F2F7] text-[#1C1C1E] flex lg:grid lg:grid-cols-[288px_1fr]">
+      {/* 1. Desktop Sidebar — Glove-Ready 56px Navigation Rows */}
       <aside className="hidden lg:flex flex-col bg-[#F2F2F7] text-[#1C1C1E] border-r border-[#D1D1D6] shrink-0 z-20 overflow-y-auto">
-        {/* Brand Header */}
-        <div className="p-4 border-b border-[#D1D1D6] bg-white/80 backdrop-blur-md">
-          <AberTechBrand subtitle="Field · SR Portal" />
+        <div className="p-4 border-b border-[#D1D1D6] bg-white/90">
+          <AberTechBrand subtitle="Mountain Rescue" />
         </div>
 
-        {/* Landing Page & Overview Highlight Button */}
-        <div className="p-3.5 pb-2">
+        <div className="p-3.5 space-y-5 flex-1">
+          {/* Home Launchpad */}
           <button
             type="button"
             onClick={() => {
               setShowSettings(false);
-              setIsLandingPage(!isLandingPage);
+              setShowFieldGuide(false);
+              setIsLandingPage(true);
             }}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 min-h-[44px] rounded-xl text-[14px] font-semibold transition-all border cursor-pointer ${
+            className={`w-full min-h-[56px] px-4 rounded-2xl text-base font-semibold flex items-center gap-3 transition-all border cursor-pointer ${
               isLandingPage
-                ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
-                : 'bg-white text-[#1C1C1E] border-[#D1D1D6] hover:bg-[#E5E5EA]/60'
+                ? 'bg-[#007AFF] text-white border-[#0062CC]'
+                : 'bg-white text-[#1C1C1E] border-[#D1D1D6] hover:bg-[#E5E5EA]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <Globe size={17} className={isLandingPage ? 'text-white' : 'text-[#007AFF]'} />
-              <span>{isLandingPage ? '00 Overview Guide' : '00 Home & Guide'}</span>
-            </div>
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded-md font-mono font-semibold ${
-                isLandingPage ? 'bg-white/20 text-white' : 'bg-[#F2F2F7] text-[#6C6C70]'
-              }`}
-            >
-              GUIDE
-            </span>
+            <Home size={20} className={isLandingPage ? 'text-white' : 'text-[#007AFF]'} />
+            <span>Home Launchpad</span>
           </button>
+
+          {/* Active Operation Dedicated Screens */}
+          <div className="space-y-2">
+            <div className="px-2 text-xs font-semibold text-[#636366]">Active Operation</div>
+            <div className="space-y-1.5">
+              {(
+                [
+                  { id: 'MAP' as ActiveOpTab, label: 'Tactical Map', icon: <MapIcon size={20} /> },
+                  {
+                    id: 'TEAMS' as ActiveOpTab,
+                    label: 'Teams & Battery',
+                    icon: <Users size={20} />,
+                    alert: activeOp.criticalBatteryCount > 0,
+                  },
+                  {
+                    id: 'WEATHER' as ActiveOpTab,
+                    label: 'Weather & Cache',
+                    icon: <CloudRain size={20} />,
+                  },
+                  {
+                    id: 'LOG' as ActiveOpTab,
+                    label: 'Field Log & Safety',
+                    icon: <ClipboardList size={20} />,
+                    alert: activeOp.driftedTeams.length > 0,
+                  },
+                ] as const
+              ).map((item) => {
+                const active = isInOp && activeOpTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateToStep(7, item.id)}
+                    className={`w-full min-h-[56px] px-4 rounded-2xl text-base flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#E8F2FF] text-[#007AFF] font-bold border border-[#007AFF]/25'
+                        : 'bg-white text-[#1C1C1E] font-medium border border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span className={active ? 'text-[#007AFF]' : 'text-[#636366]'}>
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {'alert' in item && item.alert && (
+                      <span className="w-3 h-3 rounded-full bg-[#FF3B30] shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Mission Management Screens */}
+          <div className="space-y-2">
+            <div className="px-2 text-xs font-semibold text-[#636366]">Mission Flow</div>
+            <div className="space-y-1.5">
+              {[
+                { step: 1, label: 'Missions & Archive', icon: <Layers size={20} /> },
+                { step: 5, label: 'Search Plan Area', icon: <Compass size={20} /> },
+                { step: 8, label: 'Evidence Review', icon: <Camera size={20} /> },
+                { step: 9, label: 'Closeout & Audit', icon: <FileText size={20} /> },
+              ].map((item) => {
+                const active =
+                  !isLandingPage && !showFieldGuide && !showSettings && currentStep === item.step;
+                return (
+                  <button
+                    key={item.step}
+                    type="button"
+                    onClick={() => navigateToStep(item.step)}
+                    className={`w-full min-h-[56px] px-4 rounded-2xl text-base flex items-center gap-3 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#E8F2FF] text-[#007AFF] font-bold border border-[#007AFF]/25'
+                        : 'bg-white text-[#1C1C1E] font-medium border border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                    }`}
+                  >
+                    <span className={active ? 'text-[#007AFF]' : 'text-[#636366]'}>
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLandingPage(false);
+                  setShowSettings(false);
+                  setShowFieldGuide(true);
+                }}
+                className={`w-full min-h-[56px] px-4 rounded-2xl text-base flex items-center gap-3 transition-all cursor-pointer ${
+                  showFieldGuide
+                    ? 'bg-[#E8F2FF] text-[#007AFF] font-bold border border-[#007AFF]/25'
+                    : 'bg-white text-[#1C1C1E] font-medium border border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                }`}
+              >
+                <BookOpen
+                  size={20}
+                  className={showFieldGuide ? 'text-[#007AFF]' : 'text-[#636366]'}
+                />
+                <span>Field Guide</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Primary Step Navigation — Apple HIG Sidebar List */}
-        <div className="px-3.5 py-2 space-y-1">
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6C6C70]">
-            Primary Screens
-          </div>
-          <div className="bg-white rounded-2xl border border-[#D1D1D6] p-1.5 space-y-0.5">
-            {navItems.map((item) => {
-              const isActive = !isLandingPage && !showSettings && currentStep === item.step;
-              return (
-                <button
-                  key={item.step}
-                  type="button"
-                  onClick={() => {
-                    setIsLandingPage(false);
-                    setShowSettings(false);
-                    setCurrentStep(item.step);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-[14px] transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#007AFF]/12 text-[#007AFF] font-semibold'
-                      : 'bg-transparent text-[#1C1C1E] font-medium hover:bg-[#F2F2F7]'
-                  }`}
-                >
-                  <span className={isActive ? 'text-[#007AFF]' : 'text-[#6C6C70]'}>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Setup Wizard Steps Sub-section */}
-        <div className="px-3.5 py-2 space-y-1">
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#6C6C70]">
-            Setup &amp; Planning Steps
-          </div>
-          <div className="bg-white rounded-2xl border border-[#D1D1D6] p-1.5 space-y-0.5">
-            {[
-              { s: 2, name: '02 Incident Details' },
-              { s: 3, name: '03 Last Known Point' },
-              { s: 4, name: '04 Subject & Window' },
-              { s: 5, name: '05 Search Plan Area' },
-              { s: 6, name: '06 Resource Review' },
-            ].map((stepItem) => {
-              const active = !isLandingPage && !showSettings && currentStep === stepItem.s;
-              return (
-                <button
-                  key={stepItem.s}
-                  type="button"
-                  onClick={() => {
-                    setIsLandingPage(false);
-                    setShowSettings(false);
-                    setCurrentStep(stepItem.s);
-                  }}
-                  className={`w-full text-left px-3 py-2 min-h-[40px] rounded-xl text-[13px] transition-colors cursor-pointer ${
-                    active
-                      ? 'font-semibold text-[#007AFF] bg-[#007AFF]/12'
-                      : 'font-medium text-[#3C3C43] hover:bg-[#F2F2F7]'
-                  }`}
-                >
-                  {stepItem.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Selected Mission Summary Card — Clean Apple HIG Grouped Widget */}
-        {currentRescue && (
-          <MountainHorizonCard
-            onClick={() => {
-              setIsLandingPage(false);
-              setShowSettings(false);
-              setCurrentStep(7);
-            }}
-            className="mx-3.5 my-2 p-4 space-y-2.5 bg-white border-[#D1D1D6] hover:border-[#007AFF]"
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-mono font-semibold text-[#007AFF] bg-[#007AFF]/10 px-2.5 py-0.5 rounded-md tabular-nums">
-                {currentRescue.mission_reference}
-              </span>
-              <span className="text-xs text-[#6C6C70] font-mono font-medium">
-                Cmdr {currentRescue.commander_reference}
-              </span>
-            </div>
-            <div>
-              <div className="text-[15px] font-semibold text-[#1C1C1E] truncate">
-                {currentRescue.mission_name}
-              </div>
-              <div className="text-xs text-[#6C6C70] truncate">
-                {currentRescue.location_label}
-              </div>
-            </div>
-            <div className="pt-2 border-t border-[#E5E5EA] flex items-center justify-between">
-              <ActivityRing
-                percentage={68}
-                size={34}
-                strokeWidth={4}
-                color="#34C759"
-                label="Sector Sweep"
-              />
-              <span className="text-[12px] font-semibold px-2.5 py-1 rounded-lg bg-[#007AFF]/10 text-[#007AFF]">
-                Open →
-              </span>
-            </div>
-          </MountainHorizonCard>
-        )}
-
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        {/* Bottom Hardware Tag & Settings */}
-        <div className="p-3.5 border-t border-[#D1D1D6] space-y-2.5 bg-white/80">
-          <div className="flex items-center justify-between text-xs font-medium text-[#6C6C70]">
-            <span className="font-mono font-semibold bg-[#F2F2F7] px-2.5 py-1 rounded-md border border-[#D1D1D6] text-[#1C1C1E]">
-              {settingsStore.settings.deviceTag}
-            </span>
-            <span className="text-[#248A3D] font-mono font-semibold">Offline Ready</span>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-medium text-[#6C6C70]">
-            <ShieldCheck size={15} className="text-[#007AFF] shrink-0" />
-            <span>3-Year 2 CFR 200 Retention</span>
-          </div>
-
+        {/* Bottom Settings Button */}
+        <div className="p-3.5 border-t border-[#D1D1D6] bg-white/90">
           <button
             type="button"
             onClick={() => {
               setIsLandingPage(false);
+              setShowFieldGuide(false);
               setShowSettings(true);
             }}
-            className={`w-full flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`w-full min-h-[56px] px-4 rounded-2xl border text-base font-semibold flex items-center justify-center gap-2.5 transition-colors cursor-pointer ${
               showSettings
-                ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                ? 'bg-[#007AFF] text-white border-[#0062CC]'
                 : 'bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] border-[#D1D1D6]'
             }`}
           >
-            <SettingsIcon size={16} />
+            <SettingsIcon size={20} />
             <span>Display &amp; Settings</span>
           </button>
         </div>
@@ -602,63 +578,69 @@ export const App: React.FC = () => {
 
       {/* 2. Main Content Area */}
       <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden min-w-0">
-        {/* Top Dual Status Header */}
+        {/* Desktop Slim Status Strip */}
         <div className="shrink-0">
           <DualStatusHeader />
         </div>
 
-        {/* Mobile App Bar Header (<1024px) — Apple HIG Translucent Navigation Bar */}
-        <div className="lg:hidden shrink-0 flex items-center justify-between px-4 py-2.5 bg-white/90 backdrop-blur-md text-[#1C1C1E] border-b border-[#D1D1D6]">
-          <AberTechBrand />
+        {/* Mobile Compact App Bar (<1024px) */}
+        <div className="lg:hidden shrink-0 flex items-center justify-between px-3 py-2 bg-white/95 backdrop-blur-md border-b border-[#D1D1D6]">
+          <button
+            type="button"
+            onClick={() => {
+              setShowSettings(false);
+              setShowFieldGuide(false);
+              setIsLandingPage(true);
+            }}
+            className="min-h-[52px] px-2 rounded-xl flex items-center cursor-pointer"
+            aria-label="Go to Home Launchpad"
+          >
+            <AberTechBrand subtitle="" />
+          </button>
+
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsLandingPage(!isLandingPage)}
-              className={`px-3.5 py-1.5 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
-                isLandingPage
-                  ? 'bg-[#007AFF] text-white border-[#007AFF]'
-                  : 'bg-[#F2F2F7] text-[#007AFF] border-[#D1D1D6] hover:bg-[#E5E5EA]'
-              }`}
-            >
-              {isLandingPage ? 'Workspace' : 'Guide'}
-            </button>
             <button
               type="button"
               onClick={() => {
                 setIsLandingPage(false);
+                setShowFieldGuide(false);
                 setShowSettings(!showSettings);
               }}
-              className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#007AFF] hover:bg-[#F2F2F7] cursor-pointer"
-              title="Display & Accessibility Settings"
-              aria-label="Display and Accessibility Settings"
+              className={`min-h-[52px] min-w-[52px] px-3.5 rounded-2xl flex items-center justify-center gap-2 text-sm font-semibold transition-colors cursor-pointer border ${
+                showSettings
+                  ? 'bg-[#007AFF] text-white border-[#0062CC]'
+                  : 'bg-[#F2F2F7] text-[#1C1C1E] border-[#D1D1D6]'
+              }`}
+              aria-label="Settings"
             >
               <SettingsIcon size={20} />
+              <span className="hidden sm:inline">Settings</span>
             </button>
           </div>
         </div>
 
-        {/* Active Screen Container (min-h-0 ensures flex child scrolls properly on mobile & desktop) */}
+        {/* Active Screen Container */}
         <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative hig-scroll-view">
           {isLandingPage ? (
             <LandingPage
               activeRescue={currentRescue}
               completedCount={rescues.filter((r) => r.status === 'COMPLETED').length}
-              onResumeActiveOperation={() => {
+              onResumeActiveOperation={() => navigateToStep(7, 'MAP')}
+              onEnterWorkspace={() => navigateToStep(1)}
+              onStartNewIncident={handleNewIncident}
+              onOpenFieldGuide={() => {
                 setIsLandingPage(false);
-                setCurrentStep(7);
+                setShowFieldGuide(true);
               }}
-              onEnterWorkspace={() => {
-                setIsLandingPage(false);
-                setCurrentStep(1);
+            />
+          ) : showFieldGuide ? (
+            <FieldGuideScreen
+              completedCount={rescues.filter((r) => r.status === 'COMPLETED').length}
+              onBack={() => {
+                setShowFieldGuide(false);
+                setIsLandingPage(true);
               }}
-              onStartNewIncident={() => {
-                setIsLandingPage(false);
-                setCurrentStep(2);
-              }}
-              onNavigateToStep={(step: number) => {
-                setIsLandingPage(false);
-                setCurrentStep(step);
-              }}
+              onNavigateToStep={(step) => navigateToStep(step, step === 7 ? 'MAP' : undefined)}
             />
           ) : showSettings ? (
             <SettingsScreen onBack={() => setShowSettings(false)} />
@@ -668,12 +650,12 @@ export const App: React.FC = () => {
               onOpenRescue={handleOpenRescue}
               onNewIncident={handleNewIncident}
               onOpenAudit={handleOpenAudit}
-              onOpenEvidence={() => setCurrentStep(8)}
+              onOpenEvidence={() => navigateToStep(8)}
             />
           ) : currentStep === 2 ? (
             <NewIncidentScreen
               initialValues={wizardDraft}
-              onCancel={() => setCurrentStep(1)}
+              onCancel={() => navigateToStep(1)}
               onNext={handleStep2Next}
             />
           ) : currentStep === 3 ? (
@@ -682,7 +664,7 @@ export const App: React.FC = () => {
               initialLabel={wizardDraft.location_label}
               initialUncertainty={wizardDraft.uncertainty_m}
               missionRef={wizardDraft.mission_reference}
-              onBack={() => setCurrentStep(2)}
+              onBack={() => navigateToStep(2)}
               onNext={handleStep3Next}
             />
           ) : currentStep === 4 ? (
@@ -694,93 +676,119 @@ export const App: React.FC = () => {
               initialTerrain={wizardDraft.terrain_type}
               initialContext={wizardDraft.subject_context}
               missionRef={wizardDraft.mission_reference}
-              onBack={() => setCurrentStep(3)}
+              onBack={() => navigateToStep(3)}
               onBuildPlan={handleStep4Build}
               isBuilding={isBuildingModel}
             />
           ) : currentStep === 5 && currentRescue ? (
             <SearchPlanScreen
               rescue={currentRescue}
-              onRevise={() => setCurrentStep(4)}
+              onRevise={() => navigateToStep(4)}
               onProceedToReview={() => {
                 areaPrecacheService.triggerAreaPrecache(currentRescue, {
                   triggeredFrom: 'Search Plan → Commander Confirmation',
                 });
-                setCurrentStep(6);
+                navigateToStep(6);
               }}
               onLaunchActiveOperation={() => {
                 areaPrecacheService.triggerAreaPrecache(currentRescue, {
                   triggeredFrom: 'Search Plan → Active Operation Direct Launch',
                   force: true,
                 });
-                setCurrentStep(7);
+                navigateToStep(7, 'MAP');
               }}
             />
           ) : currentStep === 6 && currentRescue ? (
             <ResourcesReviewScreen
               rescue={currentRescue}
-              onBack={() => setCurrentStep(5)}
+              onBack={() => navigateToStep(5)}
               onConfirmAndStart={handleConfirmAndStart}
             />
           ) : currentStep === 7 && currentRescue ? (
-            <ActiveOperationScreen
-              rescue={currentRescue}
-              onOpenEvidence={() => setCurrentStep(8)}
-              onOpenCloseout={() => setCurrentStep(9)}
-              onLogObservation={() => setShowLogObservationModal(true)}
-            />
+            activeOpTab === 'MAP' ? (
+              <ActiveMapScreen
+                rescue={currentRescue}
+                op={activeOp}
+                onOpenTeams={() => setActiveOpTab('TEAMS')}
+              />
+            ) : activeOpTab === 'TEAMS' ? (
+              <ActiveTeamsScreen
+                rescue={currentRescue}
+                op={activeOp}
+                onJumpToMap={() => setActiveOpTab('MAP')}
+              />
+            ) : activeOpTab === 'WEATHER' ? (
+              <ActiveWeatherScreen rescue={currentRescue} op={activeOp} />
+            ) : (
+              <ActiveLogScreen
+                rescue={currentRescue}
+                op={activeOp}
+                onLogObservation={() => setShowLogObservationModal(true)}
+                onOpenEvidence={() => navigateToStep(8)}
+                onOpenCloseout={() => navigateToStep(9)}
+              />
+            )
           ) : currentStep === 8 && currentRescue ? (
             <EvidenceReviewScreen
               rescue={currentRescue}
-              onBackToOperation={() => setCurrentStep(7)}
+              onBackToOperation={() => navigateToStep(7, 'LOG')}
               onVerifyCandidate={handleVerifyCandidate}
               onRejectCandidate={handleRejectCandidate}
             />
           ) : currentStep === 9 && currentRescue ? (
             <CloseMissionScreen
               rescue={currentRescue}
-              onBackToOperation={() => setCurrentStep(7)}
+              onBackToOperation={() => navigateToStep(7, 'LOG')}
               onFinalizeClose={handleFinalizeClose}
               onReopen={handleReopenMission}
             />
           ) : (
-            <div className="flex-1 flex items-center justify-center gap-2.5 p-6 text-base font-medium text-[#4A635D]">
-              <Loader2 size={20} className="animate-spin text-[#0B6758]" />
-              <span>Loading incident workspace...</span>
+            <div className="flex-1 flex items-center justify-center gap-3 p-6 text-base font-medium text-[#636366]">
+              <Loader2 size={22} className="animate-spin text-[#007AFF]" />
+              <span>Loading mission workspace...</span>
             </div>
           )}
         </main>
 
-        {/* Mobile Bottom Tab Bar (<1024px) */}
-        {!showSettings && !isLandingPage && (
-          <MobileBottomNav currentStep={currentStep} onNavigateStep={(step) => setCurrentStep(step)} />
+        {/* Mobile Glove-Ready Bottom Tab Bar */}
+        {!showSettings && !isLandingPage && !showFieldGuide && (
+          <MobileBottomNav
+            currentStep={currentStep}
+            activeOpTab={activeOpTab}
+            onNavigateOpTab={(tab) => navigateToStep(7, tab)}
+            onNavigateMissions={() => navigateToStep(1)}
+            alertCounts={{
+              lowBattery: activeOp.criticalBatteryCount,
+              drifted: activeOp.driftedTeams.length,
+            }}
+          />
         )}
       </div>
 
-      {/* Modal Sheet: Log Observation / Field Note */}
+      {/* Modal Sheet: Log Field Observation (Glove-Ready 56-60px Controls) */}
       {showLogObservationModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowLogObservationModal(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl border border-[#DCE5E1]"
+            className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl border border-[#D1D1D6]"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="log-obs-modal-title"
           >
-            <div className="flex items-center justify-between border-b border-[#DCE5E1] pb-3">
-              <h3 id="log-obs-modal-title" className="font-bold text-base text-[#1C2E2A]">
-                Log Field Observation / Radio Note
+            <div className="flex items-center justify-between border-b border-[#D1D1D6] pb-3">
+              <h3 id="log-obs-modal-title" className="font-bold text-lg text-[#1C1C1E]">
+                Log Field Observation
               </h3>
               <button
                 type="button"
                 onClick={() => setShowLogObservationModal(false)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4A635D] hover:bg-[#F4F7F5] transition-colors cursor-pointer"
+                className="min-h-[56px] min-w-[56px] inline-flex items-center justify-center rounded-2xl bg-[#F2F2F7] text-[#1C1C1E] cursor-pointer"
                 aria-label="Close modal"
               >
-                <X size={20} />
+                <X size={22} />
               </button>
             </div>
 
@@ -788,7 +796,7 @@ export const App: React.FC = () => {
               <div>
                 <label
                   htmlFor="obs-sector-select"
-                  className="block text-sm font-bold text-[#1C2E2A] mb-1.5"
+                  className="block text-sm font-semibold text-[#1C1C1E] mb-2"
                 >
                   Sector / Source
                 </label>
@@ -796,10 +804,10 @@ export const App: React.FC = () => {
                   id="obs-sector-select"
                   value={obsSector}
                   onChange={(e) => setObsSector(e.target.value)}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#CBD8D4] text-[#1C2E2A] bg-[#F4F7F5] focus:bg-white"
+                  className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
                 >
-                  <option value="Sector A (Alpha)">Sector A · Northern path (Team Alpha)</option>
-                  <option value="Sector B (Bravo)">Sector B · Southern drainage (Team Bravo)</option>
+                  <option value="Sector A (Alpha)">Sector A · Team Alpha</option>
+                  <option value="Sector B (Bravo)">Sector B · Team Bravo</option>
                   <option value="Base Station">Base Station / Storey Arms HQ</option>
                   <option value="Witness Report">Incoming witness report</option>
                 </select>
@@ -808,7 +816,7 @@ export const App: React.FC = () => {
               <div>
                 <label
                   htmlFor="obs-entry-textarea"
-                  className="block text-sm font-bold text-[#1C2E2A] mb-1.5"
+                  className="block text-sm font-semibold text-[#1C1C1E] mb-2"
                 >
                   Observation Entry
                 </label>
@@ -817,18 +825,25 @@ export const App: React.FC = () => {
                   rows={3}
                   value={obsNote}
                   onChange={(e) => setObsNote(e.target.value)}
-                  placeholder="e.g. Footprints identified heading NE on ridge path; visibility dropping to 2km."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD8D4] text-[#1C2E2A] bg-[#F4F7F5] focus:bg-white leading-relaxed"
+                  placeholder="e.g. Footprints heading NE on ridge path; visibility dropping."
+                  className="w-full p-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#DCE5E1]">
-              <SecondaryButton onClick={() => setShowLogObservationModal(false)}>
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#D1D1D6]">
+              <SecondaryButton
+                onClick={() => setShowLogObservationModal(false)}
+                className="w-full"
+              >
                 Cancel
               </SecondaryButton>
-              <PrimaryButton onClick={handleSaveObservation} disabled={!obsNote.trim()}>
-                Record in 2 C.F.R. § 200 Audit
+              <PrimaryButton
+                onClick={handleSaveObservation}
+                disabled={!obsNote.trim()}
+                className="w-full"
+              >
+                Save Entry
               </PrimaryButton>
             </div>
           </div>

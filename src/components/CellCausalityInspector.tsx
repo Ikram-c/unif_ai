@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Users,
@@ -25,77 +25,41 @@ export const CellCausalityInspector: React.FC<CellCausalityInspectorProps> = ({
   onAssignTeam,
   className = '',
 }) => {
-  const getViabilityColor = (level: string) => {
+  const [tab, setTab] = useState<'SUMMARY' | 'TEAMS' | 'EQUIPMENT'>('SUMMARY');
+
+  const getViabilityText = (level: string) => {
     switch (level) {
       case 'VIABLE':
-        return 'text-[#064E3B] bg-[#E1ECE8] border-[#0B6758]';
+        return 'text-[#15803D]';
       case 'DEGRADED':
-        return 'text-[#78350F] bg-[#FEF3DD] border-[#D97706]';
       case 'RESTRICTED':
-        return 'text-[#78350F] bg-[#FEF3DD] border-[#D97706]';
+        return 'text-[#9A690B]';
       case 'BLOCKED':
-        return 'text-[#991B1B] bg-[#FEE2E2] border-[#DC2626]';
+        return 'text-[#B91C1C]';
       default:
-        return 'text-[#1E3831] bg-[#EDF2EF] border-[#B8C9C3]';
-    }
-  };
-
-  const getEquipmentStatusBadge = (status: string) => {
-    switch (status) {
-      case 'OPTIMAL':
-        return (
-          <span className="text-xs font-bold text-[#064E3B] bg-[#E1ECE8] px-2 py-0.5 rounded-full border border-[#A7C7BE]">
-            Optimal
-          </span>
-        );
-      case 'USABLE':
-        return (
-          <span className="text-xs font-bold text-[#081820] bg-white border border-[#B8C9C3] px-2 py-0.5 rounded-full">
-            Usable
-          </span>
-        );
-      case 'DEGRADED':
-        return (
-          <span className="text-xs font-bold text-[#78350F] bg-[#FEF3DD] border border-[#D97706] px-2 py-0.5 rounded-full">
-            Degraded
-          </span>
-        );
-      case 'PROHIBITED':
-        return (
-          <span className="text-xs font-bold text-[#991B1B] bg-[#FEE2E2] border border-[#DC2626] px-2 py-0.5 rounded-full">
-            Prohibited
-          </span>
-        );
-      default:
-        return null;
+        return 'text-[#3A3A3C]';
     }
   };
 
   return (
-    <div
-      className={`tactical-card rounded-2xl p-4 sm:p-5 space-y-4 text-xs ${className}`}
-    >
+    <div className={`tactical-card rounded-2xl p-5 sm:p-6 space-y-5 ${className}`}>
       {/* Header */}
-      <div className="flex items-start justify-between border-b border-[#CBD8D4] pb-3.5">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 hig-app-icon bg-[#0B6758] text-white flex items-center justify-center font-bold shrink-0">
-            <Mountain size={20} />
+      <div className="flex items-start justify-between gap-3 border-b border-[#D1D1D6] pb-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 hig-app-icon bg-[#007AFF] text-white flex items-center justify-center shrink-0">
+            <Mountain size={22} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono font-bold text-base text-[#081820]">
-                Hexagon {report.cell_id}
+              <span className="font-mono font-bold text-lg text-[#1C1C1E]">
+                Hex {report.cell_id}
               </span>
-              <span
-                className={`text-xs font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full border ${getViabilityColor(
-                  report.viability
-                )}`}
-              >
-                {report.viability} ({report.overall_score}%)
+              <span className={`text-sm font-bold ${getViabilityText(report.viability)}`}>
+                · {report.viability} ({report.overall_score}%)
               </span>
             </div>
-            <p className="text-xs text-[#1E3831] font-mono tabular-nums mt-0.5">
-              Centre: {cell.centre.lat.toFixed(4)}°N, {Math.abs(cell.centre.lon).toFixed(4)}°W ·{' '}
+            <p className="text-xs text-[#636366] font-mono tabular-nums mt-0.5">
+              {cell.centre.lat.toFixed(4)}°N, {Math.abs(cell.centre.lon).toFixed(4)}°W ·{' '}
               {cell.area_km2.toFixed(2)} km²
             </p>
           </div>
@@ -104,162 +68,190 @@ export const CellCausalityInspector: React.FC<CellCausalityInspectorProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#1E3831] hover:bg-[#EDF2EF] hover:text-[#081820] transition-colors cursor-pointer"
-          title="Close inspector"
-          aria-label="Close causality inspector"
+          className="min-h-[56px] min-w-[56px] inline-flex items-center justify-center rounded-2xl bg-[#F2F2F7] text-[#1C1C1E] hover:bg-[#E5E5EA] transition-colors cursor-pointer shrink-0"
+          aria-label="Close sector inspector"
         >
-          <X size={20} />
+          <X size={22} />
         </button>
       </div>
 
-      {/* Terrain Parameters Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <div className="p-2.5 bg-[#F6F9F7] rounded-xl border border-[#CBD8D4]">
-          <span className="text-[#1E3831] font-medium block">Elevation</span>
-          <span className="font-bold text-[#081820] font-mono text-sm tabular-nums">
-            {report.terrain.elevation_m} m ASL
-          </span>
-        </div>
-        <div className="p-2.5 bg-[#F6F9F7] rounded-xl border border-[#CBD8D4]">
-          <span className="text-[#1E3831] font-medium block">Slope Angle</span>
-          <span className="font-bold text-[#081820] font-mono text-sm tabular-nums">
-            {report.terrain.slope_deg}° ({report.terrain.slope_category})
-          </span>
-        </div>
-        <div className="p-2.5 bg-[#F6F9F7] rounded-xl border border-[#CBD8D4]">
-          <span className="text-[#1E3831] font-medium block">Substrate</span>
-          <span className="font-bold text-[#081820] text-sm">
-            {report.terrain.substrate}
-          </span>
-        </div>
-        <div className="p-2.5 bg-[#F6F9F7] rounded-xl border border-[#CBD8D4]">
-          <span className="text-[#1E3831] font-medium block">Exposure</span>
-          <span
-            className={`font-bold text-sm ${
-              report.terrain.exposure_level === 'EXTREME' ? 'text-[#DC2626]' : 'text-[#081820]'
-            }`}
-          >
-            {report.terrain.exposure_level}
-          </span>
-        </div>
+      {/* Focused 3-Tab Switcher so inspector stays calm */}
+      <div className="hig-segmented-control" role="tablist" aria-label="Sector Inspector Views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'SUMMARY'}
+          onClick={() => setTab('SUMMARY')}
+          className={`hig-segment-btn ${tab === 'SUMMARY' ? 'active' : ''}`}
+        >
+          Terrain
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'TEAMS'}
+          onClick={() => setTab('TEAMS')}
+          className={`hig-segment-btn ${tab === 'TEAMS' ? 'active' : ''}`}
+        >
+          Teams
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'EQUIPMENT'}
+          onClick={() => setTab('EQUIPMENT')}
+          className={`hig-segment-btn ${tab === 'EQUIPMENT' ? 'active' : ''}`}
+        >
+          Gear
+        </button>
       </div>
 
-      {/* Active Hazards Callout if any */}
-      {report.terrain.hazard_tags.length > 0 && (
-        <div className="bg-[#FEF3DD] border border-[#D97706] rounded-xl p-3 text-xs text-[#78350F] space-y-1.5">
-          <div className="flex items-center gap-1.5 font-bold text-[#081820]">
-            <AlertTriangle size={15} className="text-[#B45309]" />
-            <span>Terrain &amp; Environmental Hazards Detected:</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {report.terrain.hazard_tags.map((tag) => (
-              <span
-                key={tag}
-                className="bg-white px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[#D97706]"
-              >
-                {tag}
+      {tab === 'SUMMARY' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-4 bg-[#F2F2F7] rounded-2xl">
+              <span className="text-xs text-[#636366] block">Elevation</span>
+              <span className="font-bold text-[#1C1C1E] font-mono text-base tabular-nums">
+                {report.terrain.elevation_m} m ASL
               </span>
+            </div>
+            <div className="p-4 bg-[#F2F2F7] rounded-2xl">
+              <span className="text-xs text-[#636366] block">Slope</span>
+              <span className="font-bold text-[#1C1C1E] font-mono text-base tabular-nums">
+                {report.terrain.slope_deg}° ({report.terrain.slope_category})
+              </span>
+            </div>
+            <div className="p-4 bg-[#F2F2F7] rounded-2xl">
+              <span className="text-xs text-[#636366] block">Substrate</span>
+              <span className="font-bold text-[#1C1C1E] text-base">
+                {report.terrain.substrate}
+              </span>
+            </div>
+            <div className="p-4 bg-[#F2F2F7] rounded-2xl">
+              <span className="text-xs text-[#636366] block">Exposure</span>
+              <span
+                className={`font-bold text-base ${
+                  report.terrain.exposure_level === 'EXTREME'
+                    ? 'text-[#B91C1C]'
+                    : 'text-[#1C1C1E]'
+                }`}
+              >
+                {report.terrain.exposure_level}
+              </span>
+            </div>
+          </div>
+
+          {report.terrain.hazard_tags.length > 0 && (
+            <div className="bg-[#FFF8E6] border border-[#FF9500]/40 rounded-2xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 font-bold text-sm text-[#1C1C1E]">
+                <AlertTriangle size={18} className="text-[#D97706] shrink-0" />
+                <span>Detected Hazards</span>
+              </div>
+              <p className="text-sm text-[#78350F]">{report.terrain.hazard_tags.join(' · ')}</p>
+            </div>
+          )}
+
+          <div className="p-4 bg-[#E8F2FF] rounded-2xl space-y-1">
+            <span className="text-xs font-bold text-[#0062CC] flex items-center gap-1.5">
+              <TrendingUp size={16} />
+              <span>Recommended Approach</span>
+            </span>
+            <p className="text-sm font-semibold text-[#1C1C1E] leading-relaxed">
+              {report.primary_recommendation}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'TEAMS' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-bold text-[#1C1C1E] flex items-center gap-2">
+              <Users size={18} className="text-[#007AFF]" />
+              <span>Team Feasibility</span>
+            </span>
+            <span className="font-mono text-[#636366] tabular-nums">
+              {report.team_assessments.filter((t) => t.viable).length}/
+              {report.team_assessments.length} viable
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {report.team_assessments.map((team) => (
+              <div
+                key={team.team_id}
+                className="p-4 rounded-2xl bg-[#F2F2F7] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-base text-[#1C1C1E]">
+                      Team {team.callsign}
+                    </span>
+                    <span className={`text-sm font-bold ${getViabilityText(team.status)}`}>
+                      · {team.status}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#3A3A3C] leading-snug">{team.reason}</p>
+                  {team.viable && (
+                    <div className="text-xs font-mono text-[#636366] tabular-nums">
+                      {team.speed_kmh} km/h · {team.pod_pct}% POD
+                    </div>
+                  )}
+                </div>
+
+                {onAssignTeam && team.viable && (
+                  <button
+                    type="button"
+                    onClick={() => onAssignTeam(team.callsign, report.cell_id)}
+                    className="min-h-[56px] px-5 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0062CC] text-white font-semibold text-base shrink-0 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Task Here
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Primary Causality Recommendation */}
-      <div className="p-3.5 bg-[#E1ECE8] border border-[#0B6758]/40 rounded-xl space-y-1">
-        <span className="text-xs font-bold text-[#064E3B] flex items-center gap-1.5">
-          <TrendingUp size={15} />
-          <span>Causality Model Operational Guidance</span>
-        </span>
-        <p className="text-sm font-semibold text-[#081820]">
-          {report.primary_recommendation}
-        </p>
-      </div>
-
-      {/* Team Viability Breakdown (Lists & Tables: Row >= 44pt) */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-bold text-[#081820] flex items-center gap-1.5">
-            <Users size={16} className="text-[#0B6758]" />
-            <span>Team Feasibility &amp; Efficacy</span>
+      {tab === 'EQUIPMENT' && (
+        <div className="space-y-3">
+          <span className="text-sm font-bold text-[#1C1C1E] flex items-center gap-2">
+            <Wrench size={18} className="text-[#007AFF]" />
+            <span>Equipment Suitability</span>
           </span>
-          <span className="text-xs font-mono font-semibold text-[#1E3831]">
-            {report.team_assessments.filter((t) => t.viable).length} of{' '}
-            {report.team_assessments.length} Viable
-          </span>
-        </div>
-
-        <div className="divide-y divide-[#CBD8D4] border border-[#CBD8D4] rounded-xl overflow-hidden bg-[#F6F9F7]">
-          {report.team_assessments.map((team) => (
-            <div
-              key={team.team_id}
-              className="hig-list-row p-3 flex items-center justify-between gap-3"
-            >
-              <div className="space-y-1 flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-[#081820] text-sm">Team {team.callsign}</span>
+          <div className="space-y-2.5">
+            {report.equipment_assessments.map((eq) => (
+              <div
+                key={eq.equipment}
+                className="p-4 rounded-2xl bg-[#F2F2F7] space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-base text-[#1C1C1E]">{eq.equipment}</span>
                   <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${getViabilityColor(
-                      team.status
-                    )}`}
+                    className={`text-sm font-bold ${
+                      eq.status === 'OPTIMAL'
+                        ? 'text-[#15803D]'
+                        : eq.status === 'DEGRADED'
+                        ? 'text-[#9A690B]'
+                        : eq.status === 'PROHIBITED'
+                        ? 'text-[#B91C1C]'
+                        : 'text-[#3A3A3C]'
+                    }`}
                   >
-                    {team.status}
+                    {eq.status}
                   </span>
-                  {team.viable && (
-                    <span className="text-xs font-mono text-[#1E3831] tabular-nums">
-                      {team.speed_kmh} km/h · {team.pod_pct}% POD
-                    </span>
-                  )}
                 </div>
-                <p className="text-xs text-[#1E3831] leading-snug">
-                  {team.reason}
-                </p>
+                <p className="text-sm text-[#3A3A3C] leading-snug">{eq.reason}</p>
               </div>
-
-              {onAssignTeam && team.viable && (
-                <button
-                  type="button"
-                  onClick={() => onAssignTeam(team.callsign, report.cell_id)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B6758] hover:bg-[#085446] text-white font-bold text-xs shrink-0 transition-colors cursor-pointer"
-                >
-                  Task Here
-                </button>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Equipment Viability Breakdown */}
-      <div className="space-y-2.5 border-t border-[#CBD8D4] pt-3.5">
-        <span className="text-sm font-bold text-[#081820] flex items-center gap-1.5">
-          <Wrench size={16} className="text-[#0B6758]" />
-          <span>Equipment Suitability</span>
-        </span>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {report.equipment_assessments.map((eq) => (
-            <div
-              key={eq.equipment}
-              className="p-3 rounded-xl bg-[#F6F9F7] border border-[#CBD8D4] space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-xs text-[#081820] truncate">
-                  {eq.equipment}
-                </span>
-                {getEquipmentStatusBadge(eq.status)}
-              </div>
-              <p className="text-xs text-[#1E3831] leading-snug">
-                {eq.reason}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#CBD8D4]">
-        <SecondaryButton onClick={onClose}>
-          Close Inspector
+      <div className="pt-2 border-t border-[#D1D1D6]">
+        <SecondaryButton onClick={onClose} className="w-full">
+          Done
         </SecondaryButton>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, User, Compass, ArrowLeft, ArrowRight, Activity, Mountain, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Compass } from 'lucide-react';
 import { Card, PrimaryButton, SecondaryButton, StepHeader } from '../components/Common';
-import { Fitness, SubjectProfile, TravelMode } from '../types';
+import { SubjectProfile, TravelMode } from '../types';
 
 interface SubjectLastSeenScreenProps {
   initialMode: TravelMode;
@@ -39,11 +39,12 @@ export const SubjectLastSeenScreen: React.FC<SubjectLastSeenScreenProps> = ({
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initialTime);
   const [terrain, setTerrain] = useState(initialTerrain || 'Moorland / upland paths');
-  const [contextNotes, setContextNotes] = useState(initialContext || 'S-01 · intended route unknown');
-  const [subject, setSubject] = useState<SubjectProfile>(initialSubject);
+  const [contextNotes, setContextNotes] = useState(
+    initialContext || 'S-01 · intended route unknown'
+  );
+  const [subject] = useState<SubjectProfile>(initialSubject);
   const [elapsedHours, setElapsedHours] = useState<number>(3.0);
 
-  // Compute elapsed hours from last seen to now
   useEffect(() => {
     try {
       const [year, month, day] = date.split('-').map((v) => parseInt(v, 10));
@@ -71,31 +72,39 @@ export const SubjectLastSeenScreen: React.FC<SubjectLastSeenScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#F4F7F5] overflow-y-auto hig-scroll-view">
-      <StepHeader stepNumber="04 / 09" stepTitle="SETUP 3 OF 3" missionRef={missionRef} />
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F2F2F7] overflow-y-auto hig-scroll-view">
+      <StepHeader
+        stepNumber="04 / 04"
+        stepTitle="Subject & Window"
+        missionRef={missionRef}
+        onBack={onBack}
+        backLabel="Location"
+      />
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-6 pb-8 max-w-2xl mx-auto w-full space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="p-4 sm:p-6 pb-10 hig-safe-area max-w-2xl mx-auto w-full space-y-6"
+      >
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#1C2E2A] tracking-tight">
-            Subject & last seen window
+          <h1 className="text-2xl font-bold text-[#1C1C1E] tracking-tight">
+            Subject &amp; Last Seen
           </h1>
-          <p className="text-xs text-[#5A706A] mt-0.5">
-            Step 3 of 3 · Set mobility mode, temporal bounds, and physical terrain context
+          <p className="text-sm text-[#636366] mt-1 font-mono tabular-nums">
+            Step 3 of 3 · {elapsedHours} hours elapsed
           </p>
         </div>
 
         <Card className="space-y-5">
-          {/* Segmented Mobility Mode Selection */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-2">
-              Reported Mobility Mode
-            </label>
-            <div className="grid grid-cols-3 gap-2">
+            <span className="block text-sm font-semibold text-[#1C1C1E] mb-2.5">
+              Mobility Mode
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {(
                 [
-                  { mode: 'ON_FOOT', label: 'On Foot', d50: 'd50 = 3 km, τ = 6h' },
-                  { mode: 'VEHICLE', label: 'Vehicle', d50: 'Road network bounds' },
-                  { mode: 'UNKNOWN', label: 'Unknown', d50: 'Conservative blend' },
+                  { mode: 'ON_FOOT', label: 'On Foot', sub: 'd50 = 3 km' },
+                  { mode: 'VEHICLE', label: 'Vehicle', sub: 'Road bounds' },
+                  { mode: 'UNKNOWN', label: 'Unknown', sub: 'Blended model' },
                 ] as const
               ).map((m) => {
                 const isSelected = travelMode === m.mode;
@@ -104,103 +113,110 @@ export const SubjectLastSeenScreen: React.FC<SubjectLastSeenScreenProps> = ({
                     key={m.mode}
                     type="button"
                     onClick={() => setTravelMode(m.mode)}
-                    className={`py-3 px-2 rounded-lg border text-center transition-all ${
+                    className={`min-h-[64px] px-4 py-3 rounded-2xl border text-center transition-all active:scale-[0.98] cursor-pointer ${
                       isSelected
-                        ? 'border-[#0B6758] bg-[#E1ECE8] text-[#0B6758] font-bold shadow-2xs'
-                        : 'border-[#E2E8E5] bg-white text-[#1C2E2A] hover:bg-[#F4F6F5] font-medium'
+                        ? 'border-[#007AFF] bg-[#007AFF] text-white font-bold'
+                        : 'border-[#D1D1D6] bg-[#F2F2F7] text-[#1C1C1E] hover:bg-[#E5E5EA] font-semibold'
                     }`}
                   >
-                    <div className="text-sm">{m.label}</div>
-                    <div className="text-[10px] text-[#5A706A] mt-0.5 truncate">{m.d50}</div>
+                    <div className="text-base">{m.label}</div>
+                    <div
+                      className={`text-xs mt-0.5 ${
+                        isSelected ? 'text-white/85' : 'text-[#636366]'
+                      }`}
+                    >
+                      {m.sub}
+                    </div>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Temporal Bounds & Dynamic Window Badge */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#1C2E2A]">
-                Last Seen Timestamp (UTC)
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="last-seen-date"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
+                Last Seen Date
               </label>
-              <span className="text-xs font-semibold text-[#0B6758] bg-[#E1ECE8] px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                <Clock size={13} />
-                <span>{elapsedHours} hours elapsed</span>
-              </span>
+              <input
+                id="last-seen-date"
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] font-mono text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
+              />
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <span className="text-[11px] text-[#5A706A] block mb-1">Date</span>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8E5] text-xs font-mono text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] bg-[#F4F6F5]"
-                />
-              </div>
-              <div>
-                <span className="text-[11px] text-[#5A706A] block mb-1">Time (UTC)</span>
-                <input
-                  type="time"
-                  required
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8E5] text-xs font-mono text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] bg-[#F4F6F5]"
-                />
-              </div>
-            </div>
-
-            <div className="text-[11px] text-[#5A706A] bg-[#F4F6F5] px-3 py-2 rounded-md border border-[#E2E8E5]">
-              Active temporal search window: <strong className="text-[#1C2E2A]">{time} UTC</strong> to{' '}
-              <strong className="text-[#1C2E2A]">Now (12:30 UTC)</strong>
+            <div>
+              <label
+                htmlFor="last-seen-time"
+                className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+              >
+                Time (UTC)
+              </label>
+              <input
+                id="last-seen-time"
+                type="time"
+                required
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="w-full px-4 rounded-2xl border border-[#D1D1D6] font-mono text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
+              />
             </div>
           </div>
 
-          {/* Physical Terrain Type */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
-              Terrain & Trail System
+            <label
+              htmlFor="terrain-select"
+              className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+            >
+              Terrain Type
             </label>
             <select
+              id="terrain-select"
               value={terrain}
               onChange={(e) => setTerrain(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] bg-[#F4F6F5]"
+              className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
             >
-              <option value="Moorland / upland paths">Moorland / upland paths (Bannau Brycheiniog)</option>
-              <option value="Forest / dense woodland">Forest / dense woodland (0.8× velocity decay)</option>
-              <option value="Mountain scree & ridge">Mountain scree & steep ridge (0.5× velocity decay)</option>
-              <option value="Open pastoral farmland">Open pastoral farmland (1.1× velocity factor)</option>
+              <option value="Moorland / upland paths">Moorland / upland paths</option>
+              <option value="Forest / dense woodland">Forest / dense woodland</option>
+              <option value="Mountain scree & ridge">Mountain scree &amp; steep ridge</option>
+              <option value="Open pastoral farmland">Open pastoral farmland</option>
             </select>
           </div>
 
-          {/* Subject Context & Route Notes */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1C2E2A] mb-1.5">
+            <label
+              htmlFor="subject-notes"
+              className="block text-sm font-semibold text-[#1C1C1E] mb-2"
+            >
               Subject Context Notes
             </label>
             <input
+              id="subject-notes"
               type="text"
               value={contextNotes}
               onChange={(e) => setContextNotes(e.target.value)}
-              placeholder="e.g. S-01 · intended route unknown · green rain jacket"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8E5] text-sm text-[#1C2E2A] focus:outline-none focus:border-[#0B6758] bg-[#F4F6F5]"
+              placeholder="e.g. Red waterproof jacket, no bivvy"
+              className="w-full px-4 rounded-2xl border border-[#D1D1D6] text-[#1C1C1E] bg-[#F2F2F7] focus:bg-white"
             />
           </div>
         </Card>
 
-        <div className="flex items-center justify-between pt-2">
-          <SecondaryButton onClick={onBack} icon={<ArrowLeft size={16} />}>
-            Back: LKP
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <SecondaryButton onClick={onBack} icon={<ArrowLeft size={20} />} className="w-full">
+            Back: Location
           </SecondaryButton>
           <PrimaryButton
             type="submit"
             disabled={isBuilding}
-            icon={isBuilding ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Compass size={16} />}
+            icon={<Compass size={20} />}
+            className="w-full"
           >
-            {isBuilding ? 'Building model plan...' : 'Build estimated search area'}
+            {isBuilding ? 'Building Plan...' : 'Build Search Area'}
           </PrimaryButton>
         </div>
       </form>

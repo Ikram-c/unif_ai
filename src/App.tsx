@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
   BookOpen,
   Loader2,
+  Scale,
 } from 'lucide-react';
 import {
   AberTechBrand,
@@ -22,8 +23,11 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from './components/Common';
+import { ConsentDisclaimerModal } from './components/ConsentDisclaimerModal';
+import { PortfolioEmbedBar } from './components/PortfolioEmbedBar';
 import { LandingPage } from './screens/LandingPage';
 import { FieldGuideScreen } from './screens/FieldGuideScreen';
+import { LegalComplianceScreen, LegalTab } from './screens/LegalComplianceScreen';
 import { MissionsScreen } from './screens/MissionsScreen';
 import { NewIncidentScreen } from './screens/NewIncidentScreen';
 import { LastKnownLocationScreen } from './screens/LastKnownLocationScreen';
@@ -37,23 +41,74 @@ import { ActiveLogScreen } from './screens/ActiveLogScreen';
 import { EvidenceReviewScreen } from './screens/EvidenceReviewScreen';
 import { CloseMissionScreen } from './screens/CloseMissionScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { GeoPosition, MissionClosure, Rescue, SubjectProfile, TravelMode } from './types';
+import {
+  EmbedStartScreen,
+  GeoPosition,
+  MissionClosure,
+  PortfolioEmbedConfig,
+  Rescue,
+  SubjectProfile,
+  TravelMode,
+} from './types';
 import { rescueRepository } from './data/RescueRepository';
-import { settingsStore } from './data/SettingsStore';
+import {
+  applyFieldErgonomicsToDOM,
+  CURRENT_CONSENT_VERSION,
+  settingsStore,
+} from './data/SettingsStore';
 import { areaPrecacheService } from './core/AreaPrecacheService';
 import { TimeFormat } from './core/TimeFormat';
+import {
+  ActiveEmbedRuntime,
+  getDefaultHostedUrl,
+  parseEmbedRuntimeFromUrl,
+} from './core/EmbedConfig';
 import { useActiveOperationState } from './hooks/useActiveOperationState';
 
+function resolveStartRoute(start: EmbedStartScreen): {
+  isLanding: boolean;
+  step: number;
+  opTab: ActiveOpTab;
+} {
+  switch (start) {
+    case 'map':
+      return { isLanding: false, step: 7, opTab: 'MAP' };
+    case 'teams':
+      return { isLanding: false, step: 7, opTab: 'TEAMS' };
+    case 'weather':
+      return { isLanding: false, step: 7, opTab: 'WEATHER' };
+    case 'log':
+      return { isLanding: false, step: 7, opTab: 'LOG' };
+    case 'plan':
+      return { isLanding: false, step: 5, opTab: 'MAP' };
+    case 'missions':
+      return { isLanding: false, step: 1, opTab: 'MAP' };
+    case 'launchpad':
+    default:
+      return { isLanding: true, step: 7, opTab: 'MAP' };
+  }
+}
+
 export const App: React.FC = () => {
+  const [embedRuntime, setEmbedRuntime] = useState<ActiveEmbedRuntime>(() =>
+    parseEmbedRuntimeFromUrl()
+  );
+  const initialRoute = resolveStartRoute(embedRuntime.startScreen);
+
   const [rescues, setRescues] = useState<Rescue[]>(rescueRepository.allRescues);
   const [selectedRescueId, setSelectedRescueId] = useState<string>('SAR-026');
-  const [currentStep, setCurrentStep] = useState<number>(7);
-  const [activeOpTab, setActiveOpTab] = useState<ActiveOpTab>('MAP');
-  const [isLandingPage, setIsLandingPage] = useState<boolean>(true);
+  const [currentStep, setCurrentStep] = useState<number>(initialRoute.step);
+  const [activeOpTab, setActiveOpTab] = useState<ActiveOpTab>(initialRoute.opTab);
+  const [isLandingPage, setIsLandingPage] = useState<boolean>(
+    embedRuntime.isEmbedded ? initialRoute.isLanding : true
+  );
   const [showFieldGuide, setShowFieldGuide] = useState<boolean>(false);
+  const [showLegal, setShowLegal] = useState<boolean>(false);
+  const [legalInitialTab, setLegalInitialTab] = useState<LegalTab>('SAFETY');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showLogObservationModal, setShowLogObservationModal] = useState<boolean>(false);
   const [isBuildingModel, setIsBuildingModel] = useState<boolean>(false);
+  const [appSettings, setAppSettings] = useState(settingsStore.settings);
 
   // New incident draft setup wizard state
   const [wizardDraft, setWizardDraft] = useState({
@@ -93,15 +148,111 @@ export const App: React.FC = () => {
     });
   }, [selectedRescueId]);
 
+  useEffect(() => {
+    return settingsStore.subscribe(setAppSettings);
+  }, []);
+
+  // Apply embed theme override cleanly when running in embedded mode
+  useEffect(() => {
+    if (!embedRuntime.isEmbedded || embedRuntime.themeOverride === 'default') {
+      applyFieldErgonomicsToDOM(settingsStore.settings);
+      return;
+    }
+    const lighting =
+      embedRuntime.themeOverride === 'dark'
+        ? 'night-vision'
+        : embedRuntime.themeOverride === 'contrast'
+        ? 'poor-light-hivis'
+        : 'daylight-field';
+    applyFieldErgonomicsToDOM({
+      ...settingsStore.settings,
+      lightingCondition: lighting,
+      darkMode: lighting === 'night-vision',
+    });
+  }, [embedRuntime.isEmbedded, embedRuntime.themeOverride, appSettings]);
+
   const currentRescue = rescues.find((r) => r.id === selectedRescueId) || rescues[0];
-  const activeOp = useActiveOperationState(currentRescue);
+  const activeOp = useActiveOperationState(currentRescue, {
+    initialLiveTracking: embedRuntime.isEmbedded ? embedRuntime.autoStartGps : true,
+  });
 
   const navigateToStep = (step: number, opTab?: ActiveOpTab) => {
     setIsLandingPage(false);
     setShowFieldGuide(false);
+    setShowLegal(false);
     setShowSettings(false);
     setCurrentStep(step);
     if (opTab) setActiveOpTab(opTab);
+  };
+
+  const openLegalHub = (initialTab: LegalTab = 'SAFETY') => {
+    setIsLandingPage(false);
+    setShowFieldGuide(false);
+    setShowSettings(false);
+    setLegalInitialTab(initialTab);
+    setShowLegal(true);
+  };
+
+  const handleAcceptAllConsent = () => {
+    settingsStore.update((s) => ({
+      ...s,
+      legalAcknowledgedAtUtc: new Date().toISOString(),
+      consentVersion: CURRENT_CONSENT_VERSION,
+      allowExternalWeather: true,
+      allowExternalTilePrecache: true,
+    }));
+  };
+
+  const handleAcceptEssentialOnly = () => {
+    settingsStore.update((s) => ({
+      ...s,
+      legalAcknowledgedAtUtc: new Date().toISOString(),
+      consentVersion: CURRENT_CONSENT_VERSION,
+      allowExternalWeather: false,
+      allowExternalTilePrecache: false,
+      forceDemo: true,
+    }));
+  };
+
+  const handleResetDemo = () => {
+    const fresh = rescueRepository.resetDemoRescues();
+    const target = fresh.find((r) => r.id === 'SAR-026') || fresh[0];
+    if (target) {
+      setSelectedRescueId(target.id);
+    }
+    activeOp.resetDemoState(target);
+    const route = resolveStartRoute(embedRuntime.startScreen);
+    setShowSettings(false);
+    setShowFieldGuide(false);
+    setShowLegal(false);
+    setIsLandingPage(route.isLanding);
+    setCurrentStep(route.step);
+    setActiveOpTab(route.opTab);
+  };
+
+  const handlePreviewEmbed = (config: PortfolioEmbedConfig) => {
+    const nextRuntime: ActiveEmbedRuntime = {
+      isEmbedded: true,
+      isPreviewOverride: true,
+      startScreen: config.startScreen,
+      themeOverride: config.themeOverride,
+      showDemoBar: config.showDemoBar,
+      autoStartGps: config.autoStartGps,
+    };
+    setEmbedRuntime(nextRuntime);
+    activeOp.setIsLiveTracking(config.autoStartGps);
+    const route = resolveStartRoute(config.startScreen);
+    setShowSettings(false);
+    setShowFieldGuide(false);
+    setShowLegal(false);
+    setIsLandingPage(route.isLanding);
+    setCurrentStep(route.step);
+    setActiveOpTab(route.opTab);
+  };
+
+  const handleExitEmbedPreview = () => {
+    setEmbedRuntime(parseEmbedRuntimeFromUrl());
+    setShowSettings(true);
   };
 
   const handleOpenRescue = (id: string) => {
@@ -419,7 +570,10 @@ export const App: React.FC = () => {
     activeOp.showToast('Observation recorded in 2 C.F.R. § 200 audit log.');
   };
 
-  const isInOp = !isLandingPage && !showFieldGuide && !showSettings && currentStep === 7;
+  const isInOp =
+    !isLandingPage && !showFieldGuide && !showLegal && !showSettings && currentStep === 7;
+  const shouldShowConsentModal =
+    !embedRuntime.isEmbedded && !appSettings.legalAcknowledgedAtUtc && !showLegal;
 
   return (
     <div className="h-dvh w-full overflow-hidden bg-[#F2F2F7] text-[#1C1C1E] flex lg:grid lg:grid-cols-[288px_1fr]">
@@ -436,6 +590,7 @@ export const App: React.FC = () => {
             onClick={() => {
               setShowSettings(false);
               setShowFieldGuide(false);
+              setShowLegal(false);
               setIsLandingPage(true);
             }}
             className={`w-full min-h-[56px] px-4 rounded-2xl text-base font-semibold flex items-center gap-3 transition-all border cursor-pointer ${
@@ -537,6 +692,7 @@ export const App: React.FC = () => {
                 onClick={() => {
                   setIsLandingPage(false);
                   setShowSettings(false);
+                  setShowLegal(false);
                   setShowFieldGuide(true);
                 }}
                 className={`w-full min-h-[56px] px-4 rounded-2xl text-base flex items-center gap-3 transition-all cursor-pointer ${
@@ -551,6 +707,19 @@ export const App: React.FC = () => {
                 />
                 <span>Field Guide</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => openLegalHub('SAFETY')}
+                className={`w-full min-h-[56px] px-4 rounded-2xl text-base flex items-center gap-3 transition-all cursor-pointer ${
+                  showLegal
+                    ? 'bg-[#E8F2FF] text-[#007AFF] font-bold border border-[#007AFF]/25'
+                    : 'bg-white text-[#1C1C1E] font-medium border border-[#D1D1D6] hover:bg-[#E5E5EA]'
+                }`}
+              >
+                <Scale size={20} className={showLegal ? 'text-[#007AFF]' : 'text-[#636366]'} />
+                <span>Legal &amp; GDPR</span>
+              </button>
             </div>
           </div>
         </div>
@@ -562,6 +731,7 @@ export const App: React.FC = () => {
             onClick={() => {
               setIsLandingPage(false);
               setShowFieldGuide(false);
+              setShowLegal(false);
               setShowSettings(true);
             }}
             className={`w-full min-h-[56px] px-4 rounded-2xl border text-base font-semibold flex items-center justify-center gap-2.5 transition-colors cursor-pointer ${
@@ -571,17 +741,30 @@ export const App: React.FC = () => {
             }`}
           >
             <SettingsIcon size={20} />
-            <span>Display &amp; Settings</span>
+            <span>Settings &amp; Embed</span>
           </button>
         </div>
       </aside>
 
       {/* 2. Main Content Area */}
       <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden min-w-0">
-        {/* Desktop Slim Status Strip */}
-        <div className="shrink-0">
-          <DualStatusHeader />
-        </div>
+        {/* Portfolio Embed Top Bar (visible when ?embed=1 or in Embed Preview) */}
+        {embedRuntime.isEmbedded && embedRuntime.showDemoBar && (
+          <PortfolioEmbedBar
+            isPreviewOverride={embedRuntime.isPreviewOverride}
+            fullScreenUrl={getDefaultHostedUrl()}
+            onResetDemo={handleResetDemo}
+            onOpenLegal={() => openLegalHub('SAFETY')}
+            onExitPreview={embedRuntime.isPreviewOverride ? handleExitEmbedPreview : undefined}
+          />
+        )}
+
+        {/* Desktop Slim Status Strip (hidden when Portfolio Embed bar is shown) */}
+        {!embedRuntime.isEmbedded && (
+          <div className="shrink-0">
+            <DualStatusHeader />
+          </div>
+        )}
 
         {/* Mobile Compact App Bar (<1024px) */}
         <div className="lg:hidden shrink-0 flex items-center justify-between px-3 py-2 bg-white/95 backdrop-blur-md border-b border-[#D1D1D6]">
@@ -590,6 +773,7 @@ export const App: React.FC = () => {
             onClick={() => {
               setShowSettings(false);
               setShowFieldGuide(false);
+              setShowLegal(false);
               setIsLandingPage(true);
             }}
             className="min-h-[52px] px-2 rounded-xl flex items-center cursor-pointer"
@@ -604,6 +788,7 @@ export const App: React.FC = () => {
               onClick={() => {
                 setIsLandingPage(false);
                 setShowFieldGuide(false);
+                setShowLegal(false);
                 setShowSettings(!showSettings);
               }}
               className={`min-h-[52px] min-w-[52px] px-3.5 rounded-2xl flex items-center justify-center gap-2 text-sm font-semibold transition-colors cursor-pointer border ${
@@ -630,7 +815,21 @@ export const App: React.FC = () => {
               onStartNewIncident={handleNewIncident}
               onOpenFieldGuide={() => {
                 setIsLandingPage(false);
+                setShowLegal(false);
                 setShowFieldGuide(true);
+              }}
+              onOpenLegal={() => openLegalHub('SAFETY')}
+            />
+          ) : showLegal ? (
+            <LegalComplianceScreen
+              initialTab={legalInitialTab}
+              onBack={() => setShowLegal(false)}
+              onAfterEraseAll={() => {
+                const fresh = rescueRepository.allRescues;
+                if (fresh[0]) {
+                  setSelectedRescueId(fresh[0].id);
+                  activeOp.resetDemoState(fresh[0]);
+                }
               }}
             />
           ) : showFieldGuide ? (
@@ -641,9 +840,14 @@ export const App: React.FC = () => {
                 setIsLandingPage(true);
               }}
               onNavigateToStep={(step) => navigateToStep(step, step === 7 ? 'MAP' : undefined)}
+              onOpenLegal={() => openLegalHub('GDPR')}
             />
           ) : showSettings ? (
-            <SettingsScreen onBack={() => setShowSettings(false)} />
+            <SettingsScreen
+              onBack={() => setShowSettings(false)}
+              onOpenLegal={() => openLegalHub('DATA')}
+              onPreviewEmbed={handlePreviewEmbed}
+            />
           ) : currentStep === 1 ? (
             <MissionsScreen
               rescues={rescues}
@@ -751,7 +955,7 @@ export const App: React.FC = () => {
         </main>
 
         {/* Mobile Glove-Ready Bottom Tab Bar */}
-        {!showSettings && !isLandingPage && !showFieldGuide && (
+        {!showSettings && !isLandingPage && !showFieldGuide && !showLegal && (
           <MobileBottomNav
             currentStep={currentStep}
             activeOpTab={activeOpTab}
@@ -764,6 +968,15 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+
+      {/* First-Visit Safety & UK/EU GDPR Notice (Auto-Hidden in Portfolio Embed Mode) */}
+      {shouldShowConsentModal && (
+        <ConsentDisclaimerModal
+          onAcceptAll={handleAcceptAllConsent}
+          onAcceptEssentialOnly={handleAcceptEssentialOnly}
+          onOpenLegalHub={() => openLegalHub('GDPR')}
+        />
+      )}
 
       {/* Modal Sheet: Log Field Observation (Glove-Ready 56-60px Controls) */}
       {showLogObservationModal && (

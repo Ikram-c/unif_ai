@@ -238,17 +238,42 @@ export interface ServerStatus {
 export type FieldUiScale = 'standard' | 'weather-lg' | 'storm-xl';
 export type FieldLightingCondition = 'poor-light-hivis' | 'night-vision' | 'daylight-field';
 
+export type EmbedStartScreen =
+  | 'map'
+  | 'launchpad'
+  | 'teams'
+  | 'weather'
+  | 'log'
+  | 'plan'
+  | 'missions';
+
+export type EmbedThemeOverride = 'default' | 'light' | 'dark' | 'contrast';
+
+export interface PortfolioEmbedConfig {
+  hostedUrl: string;
+  startScreen: EmbedStartScreen;
+  themeOverride: EmbedThemeOverride;
+  showDemoBar: boolean;
+  autoStartGps: boolean;
+  iframeHeight: '640px' | '760px' | '85vh';
+}
+
 export interface AppSettings {
   baseUrl: string;
   forceDemo: boolean;
   timeZone: string;
-  retentionYears: number; // 3-year 2 CFR 200 default
+  retentionYears: number; // 0.08 (30d), 1, or 3-year 2 CFR 200 default
   activeMapPack: string; // "Bannau map pack"
   deviceTag: string; // "ABER-04"
   darkMode: boolean; // Field appearance toggle
   uiScale: FieldUiScale; // Scaled font & UI elements for poor light / bad weather
   lightingCondition: FieldLightingCondition; // High-contrast poor light / night vision mode
-  gloveMode: boolean; // Enforces >=48px touch targets & thick borders for wet/gloved hands
+  gloveMode: boolean; // Enforces >=56px touch targets for wet/gloved hands
+  legalAcknowledgedAtUtc: string | null;
+  consentVersion: string;
+  allowExternalWeather: boolean;
+  allowExternalTilePrecache: boolean;
+  portfolioEmbed: PortfolioEmbedConfig;
 }
 
 export type CausalityViabilityLevel = 'VIABLE' | 'DEGRADED' | 'RESTRICTED' | 'BLOCKED';

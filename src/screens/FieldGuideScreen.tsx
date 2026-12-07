@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   ChevronRight,
@@ -8,6 +7,7 @@ import {
   Lock,
   MapPin,
   Radio,
+  Scale,
   ShieldCheck,
   Wind,
 } from 'lucide-react';
@@ -17,6 +17,7 @@ interface FieldGuideScreenProps {
   completedCount: number;
   onBack: () => void;
   onNavigateToStep: (step: number) => void;
+  onOpenLegal: () => void;
 }
 
 type GuideTab = 'CAPABILITIES' | 'WORKFLOW' | 'COMPLIANCE';
@@ -25,6 +26,7 @@ export const FieldGuideScreen: React.FC<FieldGuideScreenProps> = ({
   completedCount,
   onBack,
   onNavigateToStep,
+  onOpenLegal,
 }) => {
   const [tab, setTab] = useState<GuideTab>('CAPABILITIES');
 
@@ -188,6 +190,9 @@ export const FieldGuideScreen: React.FC<FieldGuideScreenProps> = ({
                 <PrimaryButton onClick={() => onNavigateToStep(9)} icon={<ArrowRight size={20} />}>
                   Open Audit Log
                 </PrimaryButton>
+                <SecondaryButton onClick={onOpenLegal} icon={<Scale size={20} />}>
+                  Legal, UK/EU GDPR &amp; Data Rights
+                </SecondaryButton>
               </div>
             </Card>
           </div>

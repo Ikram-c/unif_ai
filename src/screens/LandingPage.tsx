@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Compass, Layers, Play, Plus } from 'lucide-react';
+import { BookOpen, Compass, Layers, Play, Plus, Scale } from 'lucide-react';
 import { PrimaryButton, SecondaryButton } from '../components/Common';
 import { Rescue } from '../types';
 
@@ -10,6 +10,7 @@ interface LandingPageProps {
   onResumeActiveOperation: () => void;
   onStartNewIncident: () => void;
   onOpenFieldGuide: () => void;
+  onOpenLegal: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -19,6 +20,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onResumeActiveOperation,
   onStartNewIncident,
   onOpenFieldGuide,
+  onOpenLegal,
 }) => {
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-[#F2F2F7] overflow-y-auto hig-scroll-view">
@@ -74,15 +76,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </SecondaryButton>
           </div>
 
-          {/* Quiet Link to Separate Field Guide & Compliance Screen */}
-          <div className="pt-2 text-center">
+          {/* Quiet Links to Separate Field Guide & Legal/GDPR Screens */}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={onOpenFieldGuide}
-              className="min-h-[56px] px-6 rounded-2xl text-base font-semibold text-[#3A3A3C] hover:text-[#007AFF] hover:bg-white transition-colors inline-flex items-center justify-center gap-2.5 cursor-pointer"
+              className="min-h-[56px] px-5 rounded-2xl text-base font-semibold text-[#3A3A3C] hover:text-[#007AFF] hover:bg-white transition-colors inline-flex items-center justify-center gap-2.5 cursor-pointer"
             >
               <BookOpen size={20} className="text-[#007AFF]" />
-              <span>Field Guide, Workflow &amp; Compliance</span>
+              <span>Field Guide</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenLegal}
+              className="min-h-[56px] px-5 rounded-2xl text-base font-semibold text-[#3A3A3C] hover:text-[#007AFF] hover:bg-white transition-colors inline-flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <Scale size={20} className="text-[#007AFF]" />
+              <span>Legal &amp; GDPR</span>
             </button>
           </div>
         </div>

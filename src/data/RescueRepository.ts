@@ -88,8 +88,11 @@ export class RescueRepository {
     }
 
     // Seed sample cases
+    return this.seedDemoRescues();
+  }
+
+  private seedDemoRescues(): Rescue[] {
     const samples = this.demo.sampleRescues(new Date());
-    // Run model for each sample rescue so they have complete initial plans
     this.rescues = samples.map((r) => {
       const bundle = this.demo.bundle(this.planner.request(r, new Date()));
       const plan = this.planner.plan(r, bundle, new Date());
@@ -97,6 +100,30 @@ export class RescueRepository {
     });
     this.notify();
     return this.rescues;
+  }
+
+  /**
+   * Restores the clean demonstration dataset (used by Portfolio Embed Reset Demo).
+   */
+  resetDemoRescues(): Rescue[] {
+    try {
+      localStorage.removeItem(RESCUES_KEY);
+    } catch {
+      // ignore
+    }
+    return this.seedDemoRescues();
+  }
+
+  /**
+   * GDPR Art. 17 Right to Erasure: wipes stored local mission data and re-initializes fresh defaults.
+   */
+  eraseAllLocalMissions(): Rescue[] {
+    try {
+      localStorage.removeItem(RESCUES_KEY);
+    } catch {
+      // ignore
+    }
+    return this.seedDemoRescues();
   }
 
   find(id: string): Rescue | undefined {

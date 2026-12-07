@@ -1,6 +1,8 @@
 import { AppSettings } from '../types';
+import { getDefaultHostedUrl } from '../core/EmbedConfig';
 
-const SETTINGS_KEY = 'srportal_settings_v3';
+export const SETTINGS_STORAGE_KEY = 'srportal_settings_v3';
+export const CURRENT_CONSENT_VERSION = '2026.1';
 
 export const defaultSettings: AppSettings = {
   baseUrl: 'http://localhost:8000/',
@@ -12,7 +14,19 @@ export const defaultSettings: AppSettings = {
   darkMode: false,
   uiScale: 'standard', // Clean default scale with optional foul-weather scaling
   lightingCondition: 'daylight-field', // Balanced high-contrast field theme by default
-  gloveMode: true, // 44x44pt tactile touch targets
+  gloveMode: true, // 56-64px tactile touch targets
+  legalAcknowledgedAtUtc: null,
+  consentVersion: CURRENT_CONSENT_VERSION,
+  allowExternalWeather: true,
+  allowExternalTilePrecache: true,
+  portfolioEmbed: {
+    hostedUrl: getDefaultHostedUrl(),
+    startScreen: 'map',
+    themeOverride: 'default',
+    showDemoBar: true,
+    autoStartGps: true,
+    iframeHeight: '760px',
+  },
 };
 
 export function applyFieldErgonomicsToDOM(settings: AppSettings): void {
@@ -39,7 +53,7 @@ export class SettingsStore {
 
   load(): AppSettings {
     try {
-      const data = localStorage.getItem(SETTINGS_KEY);
+      const data = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (data) {
         const parsed = JSON.parse(data);
         return {
@@ -47,23 +61,63 @@ export class SettingsStore {
           ...parsed,
           uiScale: parsed.uiScale || defaultSettings.uiScale,
           lightingCondition: parsed.lightingCondition || defaultSettings.lightingCondition,
-          gloveMode: parsed.gloveMode !== undefined ? parsed.gloveMode : defaultSettings.gloveMode,
+          gloveMode:
+            parsed.gloveMode !== undefined ? parsed.gloveMode : defaultSettings.gloveMode,
+          legalAcknowledgedAtUtc: parsed.legalAcknowledgedAtUtc ?? null,
+          consentVersion: parsed.consentVersion || CURRENT_CONSENT_VERSION,
+          allowExternalWeather:
+            parsed.allowExternalWeather !== undefined
+              ? Boolean(parsed.allowExternalWeather)
+              : defaultSettings.allowExternalWeather,
+          allowExternalTilePrecache:
+            parsed.allowExternalTilePrecache !== undefined
+              ? Boolean(parsed.allowExternalTilePrecache)
+              : defaultSettings.allowExternalTilePrecache,
+          portfolioEmbed: {
+            ...defaultSettings.portfolioEmbed,
+            ...(parsed.portfolioEmbed || {}),
+            hostedUrl: parsed.portfolioEmbed?.hostedUrl || getDefaultHostedUrl(),
+          },
         };
       }
     } catch {
-      // ignore
+      // ignore storage errors
     }
-    return defaultSettings;
+    return {
+      ...defaultSettings,
+      portfolioEmbed: {
+        ...defaultSettings.portfolioEmbed,
+        hostedUrl: getDefaultHostedUrl(),
+      },
+    };
   }
 
   update(fn: (s: AppSettings) => AppSettings): AppSettings {
     this.currentSettings = fn(this.currentSettings);
     applyFieldErgonomicsToDOM(this.currentSettings);
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.currentSettings));
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.currentSettings));
+    } catch {
+      // ignore storage errors
+    }
+    this.listeners.forEach((l) => l(this.currentSettings));
+    return this.currentSettings;
+  }
+
+  resetAllForErasure(): AppSettings {
+    try {
+      localStorage.removeItem(SETTINGS_STORAGE_KEY);
     } catch {
       // ignore
     }
+    this.currentSettings = {
+      ...defaultSettings,
+      portfolioEmbed: {
+        ...defaultSettings.portfolioEmbed,
+        hostedUrl: getDefaultHostedUrl(),
+      },
+    };
+    applyFieldErgonomicsToDOM(this.currentSettings);
     this.listeners.forEach((l) => l(this.currentSettings));
     return this.currentSettings;
   }

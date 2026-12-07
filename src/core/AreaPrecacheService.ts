@@ -12,6 +12,7 @@ import {
   evaluateCellViability,
   WEATHER_PRESETS,
 } from './CausalityModel';
+import { settingsStore } from '../data/SettingsStore';
 
 export type PrecacheState = 'IDLE' | 'PRECACHING' | 'READY' | 'DEGRADED';
 
@@ -207,6 +208,50 @@ class AreaPrecacheService {
     return this.tileMemoryCache.has(url);
   }
 
+  public getCacheMetrics(): { weatherSectors: number; memoryTiles: number } {
+    return {
+      weatherSectors: this.weatherSectorCache.size,
+      memoryTiles: this.tileMemoryCache.size,
+    };
+  }
+
+  /**
+   * GDPR Art. 17 Right to Erasure: clears persisted weather cache, browser CacheStorage map tiles,
+   * and in-memory tile/weather state.
+   */
+  public async clearAllCaches(): Promise<void> {
+    this.activeRunId += 1;
+    this.tileMemoryCache.clear();
+    this.weatherSectorCache.clear();
+    try {
+      localStorage.removeItem(WEATHER_CACHE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      try {
+        await window.caches.delete(TILE_CACHE_NAME);
+      } catch {
+        // ignore
+      }
+    }
+    this.emit({
+      rescueId: '',
+      state: 'IDLE',
+      triggeredFrom: 'CLEARED',
+      startedAtUtc: null,
+      completedAtUtc: null,
+      tilesTotal: 0,
+      tilesLoaded: 0,
+      tilesFailed: 0,
+      weatherSectorsTotal: 0,
+      weatherSectorsLoaded: 0,
+      liveForecastSynced: false,
+      progressPct: 0,
+      currentTaskLabel: 'Local tile & weather caches erased.',
+    });
+  }
+
   /**
    * Triggers background pre-caching of map tiles (zoom 11-14) and sector weather data
    * when transitioning from Search Plan to Active Operation.
@@ -295,64 +340,74 @@ class AreaPrecacheService {
       });
     };
 
-    // Phase 1: Fetch real-time regional weather telemetry from Open-Meteo (with instant offline fallback)
+    // Phase 1: Fetch real-time regional weather telemetry from Open-Meteo ONLY if user consented
     let liveBaseWeather: DetailedWeatherReport = { ...WEATHER_PRESETS.BASELINE };
     let liveSynced = false;
-    try {
-      const { lat, lon } = rescue.last_known_location;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2800);
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(
-        4
-      )}&longitude=${lon.toFixed(
-        4
-      )}&current=temperature_2m,precipitation,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms`;
+    const allowExternalWeather = settingsStore.settings.allowExternalWeather !== false;
 
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.current) {
-          const cur = data.current;
-          const windMs =
-            typeof cur.wind_speed_10m === 'number'
-              ? cur.wind_speed_10m
-              : liveBaseWeather.wind_ms;
-          const gustMs =
-            typeof cur.wind_gusts_10m === 'number'
-              ? cur.wind_gusts_10m
-              : Math.max(windMs * 1.35, liveBaseWeather.gust_ms);
-          const tempC =
-            typeof cur.temperature_2m === 'number'
-              ? cur.temperature_2m
-              : liveBaseWeather.temperature_c;
-          liveBaseWeather = {
-            ...liveBaseWeather,
-            wind_ms: Number(windMs.toFixed(1)),
-            gust_ms: Number(gustMs.toFixed(1)),
-            wind_gust_ms: Number(gustMs.toFixed(1)),
-            temperature_c: Number(tempC.toFixed(1)),
-            wind_chill_c: Number((tempC - Math.min(6, windMs * 0.28)).toFixed(1)),
-            precipitation_mm_h:
-              typeof cur.precipitation === 'number'
-                ? cur.precipitation
-                : liveBaseWeather.precipitation_mm_h,
-            cloud_cover_pct:
-              typeof cur.cloud_cover === 'number'
-                ? cur.cloud_cover
-                : liveBaseWeather.cloud_cover_pct,
-            barometric_hpa:
-              typeof cur.surface_pressure === 'number'
-                ? Math.round(cur.surface_pressure)
-                : liveBaseWeather.barometric_hpa,
-            source: 'Storey Arms + Open-Meteo Pre-Cached Grid',
-          };
-          liveSynced = true;
+    if (allowExternalWeather) {
+      try {
+        const { lat, lon } = rescue.last_known_location;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2800);
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(
+          4
+        )}&longitude=${lon.toFixed(
+          4
+        )}&current=temperature_2m,precipitation,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms`;
+
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.current) {
+            const cur = data.current;
+            const windMs =
+              typeof cur.wind_speed_10m === 'number'
+                ? cur.wind_speed_10m
+                : liveBaseWeather.wind_ms;
+            const gustMs =
+              typeof cur.wind_gusts_10m === 'number'
+                ? cur.wind_gusts_10m
+                : Math.max(windMs * 1.35, liveBaseWeather.gust_ms);
+            const tempC =
+              typeof cur.temperature_2m === 'number'
+                ? cur.temperature_2m
+                : liveBaseWeather.temperature_c;
+            liveBaseWeather = {
+              ...liveBaseWeather,
+              wind_ms: Number(windMs.toFixed(1)),
+              gust_ms: Number(gustMs.toFixed(1)),
+              wind_gust_ms: Number(gustMs.toFixed(1)),
+              temperature_c: Number(tempC.toFixed(1)),
+              wind_chill_c: Number((tempC - Math.min(6, windMs * 0.28)).toFixed(1)),
+              precipitation_mm_h:
+                typeof cur.precipitation === 'number'
+                  ? cur.precipitation
+                  : liveBaseWeather.precipitation_mm_h,
+              cloud_cover_pct:
+                typeof cur.cloud_cover === 'number'
+                  ? cur.cloud_cover
+                  : liveBaseWeather.cloud_cover_pct,
+              barometric_hpa:
+                typeof cur.surface_pressure === 'number'
+                  ? Math.round(cur.surface_pressure)
+                  : liveBaseWeather.barometric_hpa,
+              source: 'Storey Arms + Open-Meteo Pre-Cached Grid',
+            };
+            liveSynced = true;
+          }
         }
+      } catch {
+        // Offline or blocked; use embedded high-resolution Bannau Brycheiniog telemetry model
+        liveSynced = true;
       }
-    } catch {
-      // Offline or blocked; use embedded high-resolution Bannau Brycheiniog telemetry model
-      liveSynced = true;
+    } else {
+      liveBaseWeather = {
+        ...liveBaseWeather,
+        source: 'Offline Local Model (External weather sync disabled)',
+      };
+      liveSynced = false;
     }
 
     completedSteps += 1;
@@ -433,39 +488,43 @@ class AreaPrecacheService {
       // Ignore quota errors
     }
 
-    // Phase 3: Background map tile pre-fetching across zoom 11..14 in concurrent batches of 6
-    const batchSize = 6;
-    let cacheStorage: Cache | null = null;
-    if (typeof window !== 'undefined' && 'caches' in window) {
-      try {
-        cacheStorage = await window.caches.open(TILE_CACHE_NAME);
-      } catch {
-        cacheStorage = null;
+    // Phase 3: Background map tile pre-fetching across zoom 11..14 ONLY if user consented
+    const allowExternalTiles = settingsStore.settings.allowExternalTilePrecache !== false;
+
+    if (allowExternalTiles) {
+      const batchSize = 6;
+      let cacheStorage: Cache | null = null;
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        try {
+          cacheStorage = await window.caches.open(TILE_CACHE_NAME);
+        } catch {
+          cacheStorage = null;
+        }
       }
-    }
 
-    for (let i = 0; i < tiles.length; i += batchSize) {
-      if (runId !== this.activeRunId) return;
-      const batch = tiles.slice(i, i + batchSize);
+      for (let i = 0; i < tiles.length; i += batchSize) {
+        if (runId !== this.activeRunId) return;
+        const batch = tiles.slice(i, i + batchSize);
 
-      await Promise.all(
-        batch.map(async (tile) => {
-          const ok = await this.preloadSingleTile(tile, cacheStorage);
-          if (ok) {
-            tilesLoaded += 1;
-          } else {
-            tilesFailed += 1;
-          }
-          completedSteps += 1;
-        })
-      );
+        await Promise.all(
+          batch.map(async (tile) => {
+            const ok = await this.preloadSingleTile(tile, cacheStorage);
+            if (ok) {
+              tilesLoaded += 1;
+            } else {
+              tilesFailed += 1;
+            }
+            completedSteps += 1;
+          })
+        );
 
-      updateProgress(
-        `Pre-caching search area map tiles (Zoom ${batch[0]?.z ?? 13}) · ${
-          tilesLoaded + tilesFailed
-        }/${tiles.length} tiles processed`
-      );
-      await new Promise((r) => setTimeout(r, 40));
+        updateProgress(
+          `Pre-caching search area map tiles (Zoom ${batch[0]?.z ?? 13}) · ${
+            tilesLoaded + tilesFailed
+          }/${tiles.length} tiles processed`
+        );
+        await new Promise((r) => setTimeout(r, 40));
+      }
     }
 
     if (runId !== this.activeRunId) return;
@@ -477,7 +536,9 @@ class AreaPrecacheService {
       tilesFailed,
       weatherSectorsLoaded: weatherLoaded,
       progressPct: 100,
-      currentTaskLabel: `Search area pre-cached (${tilesLoaded}/${tiles.length} tiles · ${weatherLoaded} sector weather grids ready offline)`,
+      currentTaskLabel: allowExternalTiles
+        ? `Search area pre-cached (${tilesLoaded}/${tiles.length} tiles · ${weatherLoaded} sector weather grids ready offline)`
+        : `Offline sector weather ready (${weatherLoaded} grids · external map tile pre-caching disabled)`,
     });
   }
 

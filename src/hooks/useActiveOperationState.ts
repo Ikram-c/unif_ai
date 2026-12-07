@@ -21,14 +21,19 @@ import {
 } from '../core/CausalityModel';
 import { areaPrecacheService } from '../core/AreaPrecacheService';
 
-export function useActiveOperationState(rescue: Rescue | undefined) {
+export function useActiveOperationState(
+  rescue: Rescue | undefined,
+  options: { initialLiveTracking?: boolean } = {}
+) {
   const [weather, setWeather] = useState<DetailedWeatherReport>(WEATHER_PRESETS.BASELINE);
   const [tacticalTeams, setTacticalTeams] = useState<TacticalTeam[]>(DEFAULT_TACTICAL_TEAMS);
   const [mapCenter, setMapCenter] = useState<GeoPosition>(
     rescue?.last_known_location || { lat: 51.8685, lon: -3.48 }
   );
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>('team-alpha');
-  const [isLiveTracking, setIsLiveTracking] = useState<boolean>(true);
+  const [isLiveTracking, setIsLiveTracking] = useState<boolean>(
+    options.initialLiveTracking !== undefined ? options.initialLiveTracking : true
+  );
   const [trackingSpeed, setTrackingSpeed] = useState<1 | 2 | 5>(1);
   const [isDispatchingWaypoint, setIsDispatchingWaypoint] = useState<boolean>(false);
   const [followSelectedTeam, setFollowSelectedTeam] = useState<boolean>(false);
@@ -566,6 +571,41 @@ export function useActiveOperationState(rescue: Rescue | undefined) {
   const activeSelectedTeam =
     tacticalTeams.find((t) => t.id === selectedTeamId) || tacticalTeams[0];
 
+  const resetDemoState = (freshRescue?: Rescue) => {
+    setWeather(WEATHER_PRESETS.BASELINE);
+    setTacticalTeams(DEFAULT_TACTICAL_TEAMS);
+    setMapCenter(freshRescue?.last_known_location || { lat: 51.8685, lon: -3.48 });
+    setSelectedTeamId('team-alpha');
+    setTrackingSpeed(1);
+    setIsDispatchingWaypoint(false);
+    setFollowSelectedTeam(false);
+    setIsSimulatingLowBattery(false);
+    setIsSimulatingDrift(false);
+    setSelectedCell(null);
+    setSelectedReport(null);
+    setLayerToggles({
+      viabilityHeatmap: true,
+      hexGrid: true,
+      sectors: true,
+      wanderContours: true,
+      teamPositions: true,
+      teamTracks: true,
+      uavFlightPath: true,
+      terrainHazards: true,
+    });
+    setLiveEvents([
+      {
+        id: `ev-reset-${Date.now()}`,
+        timestampUtc: nowTimeUtcStr(),
+        callsign: 'Alpha',
+        eventType: 'GPS_FIX',
+        summary: 'Demo reset · Fresh Bannau Brycheiniog scenario initialized',
+        coordinates: 'SN 9907 2112 · 51.8745°N, 3.4680°W',
+      },
+    ]);
+    showToast('Demo state restored to fresh Bannau Brycheiniog scenario.');
+  };
+
   return {
     weather,
     tacticalTeams,
@@ -609,6 +649,7 @@ export function useActiveOperationState(rescue: Rescue | undefined) {
     handleRevectorTeam,
     handleExpandSector,
     handleExportAuditLog,
+    resetDemoState,
   };
 }
 
